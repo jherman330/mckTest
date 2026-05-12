@@ -1,0 +1,20 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "pdlc-artifacts",
+  "version": "0.1.0",
+  "description": "Local-file PDLC artifact authoring and brownfield reverse-engineering workflow",
+  "docs_root": "../../docs/pdlc/plugins/pdlc-artifacts",
+  "features": [
+    {
+      "title": "Brownfield Slicing and Reverse Engineering",
+      "requirement": "requirements/brownfield-slicing-and-reverse-engineering.md",
+      "blueprint": "foundry/brownfield-slicing-and-reverse-engineering.md"
+    }
+  ],
+  "artifacts": {
+    "folder": "PDLC Artifacts",
+    "source": "references/",
+    "glob": "**/*.md"
+  },
+  "exclude": ["inputs/"]
+}

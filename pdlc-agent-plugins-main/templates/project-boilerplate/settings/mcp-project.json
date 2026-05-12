@@ -1,0 +1,19 @@
+{
+  "_comment": [
+    "Project-level MCP configuration. Copy to: .factory/mcp.json",
+    "This file is committed to git and shared with your team.",
+    "User-level config (~/.factory/mcp.json) overrides project-level.",
+    "Servers added via 'droid mcp add' go to user config, not here.",
+    "To add a server: droid mcp add <name> <url> --type http",
+    "To manage: type /mcp inside droid for the interactive manager."
+  ],
+  "mcpServers": {
+    "_comment_playwright": "Playwright MCP — browser automation for E2E testing",
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "disabled": true
+    }
+  }
+}

@@ -1,0 +1,81 @@
+# =============================================================================
+# AI Security Sweep — Olympus ACP Codebase Security Audit
+# =============================================================================
+# Runs a weekly AI-powered security audit using core-ai-runner.
+# Replaces the Droid security sweep from security-scan.yml.
+#
+# Maps to:
+#   PE-25:  Secret management
+#   PE-31:  Security hardening (OWASP controls)
+#   PE-51:  Supply-chain integrity
+#
+# PREREQUISITE: copilot environment with required secrets.
+#   See docs/AI-WORKFLOWS.md for setup instructions.
+# =============================================================================
+
+name: AI Security Sweep
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'    # Every Monday at 9 AM UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  security-sweep:
+    name: AI Security Sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: copilot
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run AI security audit
+        uses: ey-org/.github/.github/actions/core-ai-runner@v1
+        with:
+          prompt-file: .github/workflows/agents/ai-security-sweep/sweep.md
+          session-key: security-sweep-weekly
+          session-strategy: fresh
+          provider: copilot
+          model: ${{ vars.AI_MODEL || 'claude-sonnet-4-5-20250929' }}
+          timeout-minutes: '20'
+          github-token: ${{ secrets.COPILOT_MCP_GITHUB_PERSONAL_ACCESS_TOKEN }}
+          copilot-cli-token: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+      - name: Create issue for findings
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f security-report.md ] && [ -s security-report.md ]; then
+            gh issue create \
+              --title "AI Security audit — $(date +%Y-%m-%d)" \
+              --body-file security-report.md \
+              --label "security" || true
+          fi
+
+      - name: Create PR for automated fixes
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            BRANCH="security-fixes-$(date +%Y%m%d)"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+
+            git checkout -b "$BRANCH"
+            git add -A
+            git commit -m "fix: automated security updates"
+            git push origin "$BRANCH"
+
+            gh pr create \
+              --title "Security fixes — $(date +%Y-%m-%d)" \
+              --body "Automated security fixes from AI Security Sweep." \
+              --label "security,dependencies" || true
+          fi

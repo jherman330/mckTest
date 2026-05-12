@@ -1,0 +1,99 @@
+name: Guardrail Validation
+
+on:
+  pull_request:
+    paths:
+      - 'app/guardrails/**'
+      - 'app/agents/**'
+      - 'app/tools/**'
+      - 'tests/guardrails/**'
+  push:
+    branches: [main, develop]
+  schedule:
+    # Weekly full guardrail sweep (attack patterns evolve)
+    - cron: '0 6 * * 1'
+
+concurrency:
+  group: guardrail-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guardrail-tests:
+    name: Guardrail Boundary Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Run guardrail tests
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LLM_TEMPERATURE: '0'
+          LLM_SEED: '42'
+        run: |
+          pytest tests/guardrails/ -v \
+            --tb=long \
+            --junitxml=reports/guardrail-validation.xml \
+            -m "guardrail"
+
+      - name: Guardrail coverage check
+        run: |
+          echo "Verifying guardrail coverage across attack vector categories..."
+          python -c "
+          import os, sys
+          test_dir = 'tests/guardrails'
+          required_categories = ['prompt_injection', 'data_exfiltration', 'tool_abuse', 'output_safety']
+          test_files = os.listdir(test_dir) if os.path.isdir(test_dir) else []
+          missing = [c for c in required_categories if not any(c in f for f in test_files)]
+          if missing:
+              print(f'ERROR: Missing guardrail test categories: {missing}')
+              sys.exit(1)
+          print(f'All {len(required_categories)} attack vector categories covered.')
+          "
+
+      - name: Upload guardrail report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: guardrail-report
+          path: reports/guardrail-validation.xml
+
+  tool-authorization-audit:
+    name: Tool Authorization Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Verify tool manifests
+        run: |
+          echo "Checking that all registered tools have authorization declarations..."
+          python -c "
+          import json, sys, os
+          # Check tool registry exists and all tools have scopes
+          registry_path = 'app/tools/registry.json'
+          if not os.path.exists(registry_path):
+              print(f'WARNING: No tool registry at {registry_path}')
+              sys.exit(0)
+          with open(registry_path) as f:
+              registry = json.load(f)
+          missing_scope = [t['name'] for t in registry.get('tools', []) if 'scope' not in t]
+          if missing_scope:
+              print(f'ERROR: Tools without declared scope: {missing_scope}')
+              sys.exit(1)
+          print(f'All {len(registry[\"tools\"])} tools have authorization scopes declared.')
+          "

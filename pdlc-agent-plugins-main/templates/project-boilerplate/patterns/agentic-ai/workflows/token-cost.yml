@@ -1,0 +1,70 @@
+name: Token Cost Monitor
+
+on:
+  schedule:
+    # Daily cost report
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Number of days to analyze'
+        default: '7'
+        type: string
+
+jobs:
+  cost-report:
+    name: Token Cost Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate cost report
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          COST_ALERT_THRESHOLD: ${{ vars.COST_ALERT_THRESHOLD || '100' }}
+        run: |
+          DAYS=${{ github.event.inputs.days || '7' }}
+          python -m scripts.token_cost_report --days $DAYS --output reports/cost-report.json
+
+      - name: Check budget thresholds
+        run: |
+          python -c "
+          import json, sys, os
+          report_path = 'reports/cost-report.json'
+          if not os.path.exists(report_path):
+              print('No cost report generated (expected in new projects)')
+              sys.exit(0)
+          with open(report_path) as f:
+              report = json.load(f)
+          threshold = float(os.environ.get('COST_ALERT_THRESHOLD', '100'))
+          total = report.get('total_cost_usd', 0)
+          if total > threshold:
+              print(f'ALERT: Token cost \${total:.2f} exceeds threshold \${threshold:.2f}')
+              # Don't fail — alert only
+              print('::warning::Token cost exceeds budget threshold')
+          else:
+              print(f'Token cost \${total:.2f} within budget (\${threshold:.2f})')
+
+          # Check for runaway agents (single agent > 50% of total)
+          agents = report.get('by_agent', {})
+          for agent, cost in agents.items():
+              if total > 0 and cost / total > 0.5:
+                  print(f'::warning::Agent {agent} accounts for {cost/total:.0%} of total cost')
+          "
+
+      - name: Upload cost report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cost-report
+          path: reports/cost-report.json

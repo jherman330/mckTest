@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha="${{ github.event.pull_request.merge_commit_sha }}"
+          echo "Waiting for CI checks on $sha ..."
+
+          for i in $(seq 1 60); do
+            result=$(gh api "repos/${{ github.repository }}/commits/$sha/check-runs" \
+              --jq '{
+                total: .total_count,
+                completed: [.check_runs[] | select(.status == "completed")] | length,
+                success: [.check_runs[] | select(.conclusion == "success")] | length,
+                failed: [.check_runs[] | select(.conclusion == "failure")] | length
+              }')
+
+            total=$(echo "$result" | jq '.total')
+            completed=$(echo "$result" | jq '.completed')
+            success=$(echo "$result" | jq '.success')
+            failed=$(echo "$result" | jq '.failed')
+
+            # Skip ourselves in the count
+            ci_total=$((total - 1))
+            ci_completed=$((completed - 1))
+
+            if [ "$ci_total" -le 0 ]; then
+              echo "No other CI checks found, proceeding."
+              break
+            fi
+
+            if [ "$failed" -gt 0 ]; then
+              echo "CI has failures ($failed failed). Aborting release."
+              exit 1
+            fi
+
+            if [ "$ci_completed" -ge "$ci_total" ]; then
+              echo "All $ci_total CI checks completed successfully."
+              break
+            fi
+
+            echo "  $ci_completed/$ci_total checks complete, waiting 15s... (attempt $i/60)"
+            sleep 15
+          done
+
+      - name: Determine version bump
+        id: bump
+        run: |
+          latest_tag=$(git tag --list --sort=-v:refname | head -1)
+
+          if [ -z "$latest_tag" ]; then
+            echo "version=0.1.1" >> "$GITHUB_OUTPUT"
+            echo "first_release=true" >> "$GITHUB_OUTPUT"
+            echo "No existing tags — starting at 0.1.1"
+            exit 0
+          fi
+
+          echo "first_release=false" >> "$GITHUB_OUTPUT"
+          echo "Latest tag: $latest_tag"
+
+          # Parse current version (strip leading v if present)
+          ver="${latest_tag#v}"
+          IFS='.' read -r major minor patch <<< "$ver"
+
+          # Analyze commits since last tag for conventional commit signals
+          commits=$(git log "$latest_tag"..HEAD --format='%s' --no-merges)
+          bump="patch"
+
+          while IFS= read -r msg; do
+            if echo "$msg" | grep -qiE '^[a-z]+(\(.+\))?!:' || \
+               echo "$msg" | grep -qi 'BREAKING CHANGE'; then
+              bump="major"
+              break
+            fi
+            if echo "$msg" | grep -qiE '^feat(\(.+\))?:'; then
+              bump="minor"
+            fi
+          done <<< "$commits"
+
+          case "$bump" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+
+          echo "version=${major}.${minor}.${patch}" >> "$GITHUB_OUTPUT"
+          echo "Bump: $bump → ${major}.${minor}.${patch}"
+
+      - name: Create tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.bump.outputs.version }}"
+          sha="${{ github.event.pull_request.merge_commit_sha }}"
+          echo "Tagging $sha as $version"
+          git tag "$version" "$sha"
+          git push origin "$version"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.bump.outputs.version }}"
+          first="${{ steps.bump.outputs.first_release }}"
+
+          args=(
+            "$version"
+            --title "$version"
+            --generate-notes
+          )
+
+          if [ "$first" != "true" ]; then
+            prev=$(git tag --list --sort=-v:refname | sed -n '2p')
+            if [ -n "$prev" ]; then
+              args+=(--notes-start-tag "$prev")
+            fi
+          fi
+
+          gh release create "${args[@]}"
+          echo "Release $version created."

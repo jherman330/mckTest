@@ -1,0 +1,9 @@
+{
+  "recommends": [
+    "pdlc-quality-gates",
+    "pdlc-focus-model",
+    "pdlc-agent-quality",
+    "pdlc-data-quality"
+  ],
+  "dependencies": {}
+}

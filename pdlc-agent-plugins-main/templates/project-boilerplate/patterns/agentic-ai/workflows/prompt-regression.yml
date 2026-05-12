@@ -1,0 +1,66 @@
+name: Prompt Regression
+
+on:
+  pull_request:
+    paths:
+      - 'prompts/**'
+      - 'tests/prompts/**'
+      - 'app/agents/**'
+  push:
+    branches: [main, develop]
+    paths:
+      - 'prompts/**'
+
+concurrency:
+  group: prompt-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prompt-regression:
+    name: Prompt Regression Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Run prompt regression tests
+        env:
+          # Use a deterministic model config for regression testing
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LLM_TEMPERATURE: '0'
+          LLM_SEED: '42'
+        run: |
+          pytest tests/prompts/ -v \
+            --tb=short \
+            --junitxml=reports/prompt-regression.xml \
+            -m "prompt_regression"
+
+      - name: Upload regression report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: prompt-regression-report
+          path: reports/prompt-regression.xml
+
+      - name: Check for prompt drift
+        run: |
+          echo "Verifying all prompts in prompts/ have corresponding test files..."
+          python -c "
+          import os, sys
+          prompts = {f.replace('.txt','').replace('.md','') for f in os.listdir('prompts') if not f.startswith('.')}
+          tests = {f.replace('test_','').replace('.py','') for f in os.listdir('tests/prompts') if f.startswith('test_')}
+          untested = prompts - tests
+          if untested:
+              print(f'ERROR: Untested prompts: {untested}')
+              sys.exit(1)
+          print(f'All {len(prompts)} prompts have regression tests.')
+          "

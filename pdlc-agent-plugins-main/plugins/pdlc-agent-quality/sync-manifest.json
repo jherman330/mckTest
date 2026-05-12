@@ -1,0 +1,37 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "pdlc-agent-quality",
+  "version": "0.1.0",
+  "description": "Agentic AI development pattern — skills and rules for LLM application quality, prompt safety, RAG evaluation, and guardrail testing",
+  "docs_root": "../../docs/pdlc/plugins/pdlc-agent-quality",
+  "features": [
+    {
+      "title": "Quality Assurance",
+      "requirement": "requirements/quality-assurance.md",
+      "blueprint": "foundry/quality-assurance.md",
+      "children": [
+        {
+          "title": "Agent Evaluation",
+          "requirement": "requirements/quality-assurance/agent-evaluation.md",
+          "blueprint": "foundry/quality-assurance/agent-evaluation.md"
+        },
+        {
+          "title": "Prompt Review",
+          "requirement": "requirements/quality-assurance/prompt-review.md",
+          "blueprint": "foundry/quality-assurance/prompt-review.md"
+        },
+        {
+          "title": "RAG Evaluation",
+          "requirement": "requirements/quality-assurance/rag-evaluation.md",
+          "blueprint": "foundry/quality-assurance/rag-evaluation.md"
+        },
+        {
+          "title": "Guardrail Testing",
+          "requirement": "requirements/quality-assurance/guardrail-testing.md",
+          "blueprint": "foundry/quality-assurance/guardrail-testing.md"
+        }
+      ]
+    }
+  ],
+  "exclude": ["inputs/"]
+}

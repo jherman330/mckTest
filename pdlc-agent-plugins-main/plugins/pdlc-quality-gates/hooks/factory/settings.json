@@ -1,0 +1,58 @@
+{
+  "hooks": {
+
+    "PreToolUse": [
+      {
+        "matcher": "Execute",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-block-unsafe-git.py ]; then python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-block-unsafe-git.py; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "Execute",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-pre-commit-verify.py ]; then python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-pre-commit-verify.py; fi"
+          }
+        ]
+      }
+    ],
+
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Create",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-format-on-save.py ]; then python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-format-on-save.py; fi"
+          }
+        ]
+      }
+    ],
+
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-session-context.py ]; then python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-session-context.py; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-update-check.py ]; then python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-update-check.py; fi"
+          }
+        ]
+      }
+    ]
+  }
+}

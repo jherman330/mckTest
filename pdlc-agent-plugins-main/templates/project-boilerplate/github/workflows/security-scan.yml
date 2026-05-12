@@ -1,0 +1,74 @@
+# =============================================================================
+# PDLC Security Scanner — Dependency Audit
+# =============================================================================
+# Scans dependencies for known vulnerabilities on lockfile changes and weekly.
+#
+# Maps to:
+#   MinimumCD 14-gate: Security scanning, Dependency governance
+#   PE-25:  Secret management
+#   PE-51:  Supply-chain integrity (dependency provenance/scanning)
+#   PE-07:  Dependency hygiene
+#
+# For AI-powered security sweeps, use the olympus-acp pattern overlay
+# which provides ai-security-sweep.yml (core-ai-runner + Copilot CLI).
+#
+# CUSTOMIZE: Adjust the schedule and audit commands for your stack.
+# =============================================================================
+
+name: Security Scan
+
+# SECURITY: Action references use version tags for readability.
+# For production, pin to full commit SHAs.
+# See: https://docs.github.com/en/actions/security-for-github-actions
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'    # Every Monday at 9 AM UTC
+  workflow_dispatch:         # Allow manual trigger
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'requirements.txt'
+      - 'pyproject.toml'
+      - 'Gemfile.lock'
+      - 'go.sum'
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Dependency Audit (runs on every trigger)
+  # ---------------------------------------------------------------------------
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # --- Node.js ---
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+      - name: npm audit
+        run: |
+          npm audit --audit-level=high --omit=dev 2>&1 | tee audit-report.txt
+          # Don't fail on moderate — only high and critical
+        continue-on-error: true
+
+      # --- Python (uncomment if needed) ---
+      # - uses: actions/setup-python@v5
+      #   with:
+      #     python-version: '3.12'
+      # - name: pip audit
+      #   run: |
+      #     pip install pip-audit
+      #     pip-audit --strict --desc 2>&1 | tee audit-report.txt
+      #   continue-on-error: true
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-audit
+          path: audit-report.txt
+          retention-days: 90

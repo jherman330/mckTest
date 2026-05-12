@@ -1,0 +1,20 @@
+{
+  "depends_on": [
+    "pdlc-agent-guardrails"
+  ],
+  "recommends": [
+    "pdlc-focus-model"
+  ],
+  "dependencies": {
+    "python3": {
+      "required": true,
+      "check": "command -v python3",
+      "description": "Required by pre-commit-verify and block-unsafe-git hooks"
+    },
+    "prettier": {
+      "required": false,
+      "check": "command -v npx",
+      "description": "Code formatter for the format-on-save hook (runs via npx)"
+    }
+  }
+}

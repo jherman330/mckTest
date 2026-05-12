@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pdlc-agent-plugins.local/schemas/features.json",
+  "title": "PDLC Features Manifest",
+  "description": "Declares the feature tree for a PDLC-managed project.",
+  "type": "object",
+  "required": [
+    "name",
+    "features"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Machine-readable project identifier."
+    },
+    "github_repo_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of the project's GitHub repository."
+    },
+    "features": {
+      "type": "array",
+      "description": "Top-level feature list for the project.",
+      "items": {
+        "$ref": "#/$defs/feature"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "feature": {
+      "type": "object",
+      "description": "A feature or sub-feature node in the tree.",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Human- or machine-readable feature name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short prose description of the feature."
+        },
+        "features": {
+          "type": "array",
+          "description": "Child features, nested to any depth.",
+          "items": {
+            "$ref": "#/$defs/feature"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

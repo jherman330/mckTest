@@ -1,0 +1,172 @@
+# =============================================================================
+# PDLC Quality Gate — MinimumCD Baseline
+# =============================================================================
+# Pipeline decides releasability. Its verdict is definitive.
+#
+# Maps to:
+#   MinimumCD: "Automated testing before merge", "Pipeline decides releasability"
+#   PE-03:  Command ergonomics (standard verify pipeline)
+#   PE-41:  CI test gating (failing tests block merge)
+#   PE-34:  Deterministic tests (same result locally and in CI)
+#   PE-43:  Build reproducibility
+#
+# CUSTOMIZE: Replace npm commands with your project's actual commands.
+#            Uncomment the sections relevant to your stack.
+# =============================================================================
+
+name: Quality Gate
+
+# SECURITY: Action references use version tags for readability.
+# For production, pin to full commit SHAs.
+# See: https://docs.github.com/en/actions/security-for-github-actions
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main, master, develop]
+
+concurrency:
+  group: quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Gate 1: Type-check
+  # ---------------------------------------------------------------------------
+  typecheck:
+    name: Type Check
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v6
+
+      # --- Node.js / TypeScript ---
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run typecheck
+
+      # --- Python (uncomment if needed) ---
+      # - uses: actions/setup-python@v5
+      #   with:
+      #     python-version: '3.12'
+      # - run: pip install -e ".[dev]"
+      # - run: pyright  # or mypy
+
+  # ---------------------------------------------------------------------------
+  # Gate 2: Lint
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run lint
+
+      # --- Python (uncomment if needed) ---
+      # - run: ruff check .
+      # - run: ruff format --check .
+
+  # ---------------------------------------------------------------------------
+  # Gate 3: Unit + Component + Integration Tests
+  # ---------------------------------------------------------------------------
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test -- --reporter=default --reporter=junit --outputFile=test-results.xml
+        env:
+          CI: true
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results.xml
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # Gate 4: Build
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    needs: [typecheck, lint, test]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-${{ github.sha }}
+          path: dist/
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Gate 5: Secret Scan
+  # ---------------------------------------------------------------------------
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets in diff
+        run: |
+          # Check the PR diff for common secret patterns
+          BASE="${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
+          DIFF=$(git diff "$BASE"...HEAD -- . ':!*.lock' ':!package-lock.json' ':!yarn.lock' || true)
+
+          PATTERNS=(
+            'AKIA[0-9A-Z]{16}'                    # AWS Access Key
+            'sk-[a-zA-Z0-9]{20,}'                 # OpenAI/Stripe secret key
+            'ghp_[a-zA-Z0-9]{36}'                 # GitHub PAT
+            'ghs_[a-zA-Z0-9]{36}'                 # GitHub App token
+            'glpat-[a-zA-Z0-9\-]{20}'             # GitLab PAT
+            'xox[bpors]-[a-zA-Z0-9\-]+'           # Slack token
+            '-----BEGIN (RSA |EC )?PRIVATE KEY-----' # Private keys
+            'password\s*[:=]\s*["\x27][^"\x27]{8,}'  # Hardcoded passwords
+          )
+
+          FOUND=0
+          for pattern in "${PATTERNS[@]}"; do
+            if echo "$DIFF" | grep -qPi "$pattern"; then
+              echo "::error::Potential secret detected matching pattern: $pattern"
+              FOUND=1
+            fi
+          done
+
+          if [ "$FOUND" -eq 1 ]; then
+            echo "::error::Secret scan failed. Remove secrets before merging."
+            exit 1
+          fi
+
+          echo "Secret scan passed — no secrets detected."

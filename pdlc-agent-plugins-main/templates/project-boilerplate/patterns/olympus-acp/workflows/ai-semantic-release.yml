@@ -1,0 +1,36 @@
+# =============================================================================
+# AI Semantic Release — Olympus ACP Automated Versioning
+# =============================================================================
+# Calls the Olympus ACP reusable workflow for AI-powered semantic releases.
+# Analyzes commits since last tag, determines version bump, generates
+# changelog, and creates a GitHub release.
+#
+# Maps to:
+#   PE-44:  Release process control
+#   PE-17:  Change log discipline
+#
+# PREREQUISITE:
+#   - copilot environment with required secrets
+#   - Conventional Commits format (feat:, fix:, etc.)
+#   See docs/AI-WORKFLOWS.md for setup instructions.
+# =============================================================================
+
+name: AI Semantic Release
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  deployments: write
+
+jobs:
+  release:
+    uses: ey-org/.github/.github/workflows/ai-semantic-release.yml@v1
+    with:
+      provider: copilot
+      model: ${{ vars.AI_MODEL || 'claude-sonnet-4-5-20250929' }}
+    secrets: inherit

@@ -1,0 +1,76 @@
+{
+  "_comment": [
+    "Project-level settings. Copy to: .factory/settings.json",
+    "Committed to git and shared with your team.",
+    "Personal overrides go in .factory/settings.local.json (.gitignored).",
+    "Hook commands use $FACTORY_PROJECT_DIR for project-relative paths.",
+    "Hooks receive JSON via stdin and communicate via exit codes or JSON stdout."
+  ],
+
+  "hooks": {
+
+    "_comment_pre_tool": "PreToolUse: Runs BEFORE a tool executes. Can block with exit code 2 or JSON {decision: 'block'}.",
+    "PreToolUse": [
+      {
+        "matcher": "Execute",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-block-unsafe-git.py",
+            "_comment": "Blocks git push/merge/force (Maker-Checker Rule 1)"
+          }
+        ]
+      },
+      {
+        "matcher": "Execute",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-pre-commit-verify.py",
+            "_comment": "Reminds agent to run verify command before git commit"
+          }
+        ]
+      }
+    ],
+
+    "_comment_post_tool": "PostToolUse: Runs AFTER a tool completes. Good for formatting, validation.",
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Create",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$FACTORY_PROJECT_DIR\"/.factory/hooks/pdlc-format-on-save.py",
+            "_comment": "Auto-formats files after edit. Customize EXTENSIONS and FORMATTER_CMD in the script."
+          }
+        ]
+      }
+    ],
+
+    "_comment_stop": "Stop: Runs when Droid finishes responding. Exit 2 to prevent stopping.",
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '\n[PDLC CHECKPOINT] Before ending this session:\n  1. Did you run all quality gates (verify command)?\n  2. Is the commit atomic (1 WO = 1 commit)?\n  3. Did you write a session handoff note?\n  4. Does code match the blueprint? (Cap 6 Sync)\n  5. Were tests added for all new functionality?'"
+          }
+        ]
+      }
+    ],
+
+    "_comment_session_start": "SessionStart: Runs when a new session begins. Matchers: startup, resume, clear, compact.",
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '[PDLC SESSION START] Focus Model active. Check pipeline status before beginning work. If red -> restore green first (Rule 2). Read the work order and blueprint before writing any code.'"
+          }
+        ]
+      }
+    ]
+  }
+}

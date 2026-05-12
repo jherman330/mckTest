@@ -1,0 +1,163 @@
+name: Data Quality Gate
+
+on:
+  pull_request:
+    paths:
+      - 'jobs/**'
+      - 'contracts/**'
+      - 'lib/**'
+      - 'tests/**'
+  push:
+    branches: [main, develop]
+
+concurrency:
+  group: data-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract-validation:
+    name: Validate Data Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Validate contract schemas
+        run: |
+          echo "Validating all contract files in contracts/..."
+          python -m scripts.validate_contracts --dir contracts/ --strict
+
+      - name: Check contract-code consistency
+        run: |
+          echo "Verifying contract schemas match transformation output schemas..."
+          pytest tests/contracts/ -v \
+            --tb=short \
+            --junitxml=reports/contract-validation.xml
+
+      - name: Upload contract report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: contract-validation
+          path: reports/contract-validation.xml
+
+  data-quality-tests:
+    name: Data Quality Rule Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Run quality rule tests
+        run: |
+          pytest tests/quality/ -v \
+            --tb=short \
+            --junitxml=reports/data-quality.xml \
+            -m "data_quality"
+
+      - name: Verify quality rule coverage
+        run: |
+          python -c "
+          import os, sys, yaml
+          contracts_dir = 'contracts'
+          if not os.path.isdir(contracts_dir):
+              print('No contracts directory found (expected in new projects)')
+              sys.exit(0)
+          contracts = [f for f in os.listdir(contracts_dir) if f.endswith('.yml')]
+          for contract_file in contracts:
+              with open(os.path.join(contracts_dir, contract_file)) as f:
+                  contract = yaml.safe_load(f)
+              rules = contract.get('quality_rules', [])
+              layer = contract.get('layer', 'unknown')
+              if layer in ('silver', 'gold') and len(rules) == 0:
+                  print(f'ERROR: {contract_file} ({layer} layer) has no quality rules')
+                  sys.exit(1)
+          print(f'All {len(contracts)} contracts have appropriate quality rules.')
+          "
+
+      - name: Upload quality report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: data-quality-report
+          path: reports/data-quality.xml
+
+  schema-compatibility:
+    name: Schema Compatibility Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check for breaking schema changes
+        run: |
+          echo "Comparing contract schemas between base and head..."
+          python -c "
+          import subprocess, yaml, sys, os
+          # Get changed contract files
+          result = subprocess.run(
+              ['git', 'diff', '--name-only', 'origin/${{ github.base_ref }}...HEAD', '--', 'contracts/'],
+              capture_output=True, text=True
+          )
+          changed = result.stdout.strip().split('\n') if result.stdout.strip() else []
+          if not changed:
+              print('No contract changes detected.')
+              sys.exit(0)
+          breaking = []
+          for f in changed:
+              if not os.path.exists(f):
+                  continue
+              # Check if this is a breaking change (column removal, type narrowing)
+              try:
+                  old = subprocess.run(['git', 'show', f'origin/${{ github.base_ref }}:{f}'], capture_output=True, text=True)
+                  if old.returncode != 0:
+                      continue  # New file, not a breaking change
+                  old_contract = yaml.safe_load(old.stdout)
+                  with open(f) as fh:
+                      new_contract = yaml.safe_load(fh.read())
+                  old_cols = {c['name'] for c in old_contract.get('schema', {}).get('columns', [])}
+                  new_cols = {c['name'] for c in new_contract.get('schema', {}).get('columns', [])}
+                  removed = old_cols - new_cols
+                  if removed:
+                      breaking.append(f'{f}: removed columns {removed}')
+              except Exception as e:
+                  print(f'Warning: Could not analyze {f}: {e}')
+          if breaking:
+              print('BREAKING SCHEMA CHANGES DETECTED:')
+              for b in breaking:
+                  print(f'  - {b}')
+              print('Ensure migration plan is documented and consumers are notified.')
+              print('::warning::Breaking schema changes detected — verify migration plan')
+          else:
+              print(f'All {len(changed)} contract changes are backward-compatible.')
+          "

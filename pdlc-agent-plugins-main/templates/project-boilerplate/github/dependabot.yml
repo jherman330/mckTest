@@ -1,0 +1,44 @@
+# Dependabot — automated dependency updates (PE-07: Dependency hygiene)
+# https://docs.github.com/en/code-security/dependabot
+#
+# CUSTOMIZE: Adjust package-ecosystem and directory for your stack.
+# Supported ecosystems: npm, pip, bundler, cargo, composer, docker, github-actions, gomod, maven, nuget
+
+version: 2
+updates:
+  # GitHub Actions — keep workflows up to date
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "github-actions"
+
+  # Node.js / npm — uncomment if using npm
+  # - package-ecosystem: "npm"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   labels:
+  #     - "dependencies"
+  #   open-pull-requests-limit: 10
+  #   ignore:
+  #     - dependency-name: "*"
+  #       update-types: ["version-update:semver-patch"]
+
+  # Python / pip — uncomment if using pip
+  # - package-ecosystem: "pip"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   labels:
+  #     - "dependencies"
+
+  # Docker — uncomment if using Docker
+  # - package-ecosystem: "docker"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   labels:
+  #     - "dependencies"

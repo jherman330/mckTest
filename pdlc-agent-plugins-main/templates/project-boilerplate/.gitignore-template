@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+vendor/
+.venv/
+__pycache__/
+
+# Build output
+dist/
+build/
+out/
+*.pyc
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Secrets (never commit)
+*.pem
+*.key
+*.p12
+
+# IDE
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Test output
+coverage/
+e2e/results/
+.nyc_output/
+
+# Temp
+tmp/
+temp/
+
+# Factory local overrides (personal settings, not shared)
+.factory/settings.local.json

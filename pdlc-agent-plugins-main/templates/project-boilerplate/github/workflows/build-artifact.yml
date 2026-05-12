@@ -1,0 +1,84 @@
+# =============================================================================
+# PDLC Build Artifact — MinimumCD Immutable Artifact
+# =============================================================================
+# Produces an immutable, versioned build artifact on every merge to trunk.
+# No human changes after commit — the pipeline output IS the deployable.
+#
+# Maps to:
+#   MinimumCD: "Immutable artifact", "Reproducible build", "Single path to production"
+#   PE-43:  Build reproducibility
+#   PE-44:  Release process control
+#   PE-51:  Supply-chain integrity (lockfile-based install)
+#
+# CUSTOMIZE: Adjust build commands and artifact paths for your stack.
+# =============================================================================
+
+name: Build Artifact
+
+# SECURITY: Action references use version tags for readability.
+# For production, pin to full commit SHAs.
+# See: https://docs.github.com/en/actions/security-for-github-actions
+
+on:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-and-tag:
+    name: Build Immutable Artifact
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install from lockfile (reproducible)
+        run: npm ci
+
+      - name: Run full verify gate
+        run: npm run verify
+        env:
+          CI: true
+
+      - name: Build production artifact
+        run: npm run build
+
+      - name: Generate build metadata
+        run: |
+          echo "{
+            \"sha\": \"${{ github.sha }}\",
+            \"ref\": \"${{ github.ref_name }}\",
+            \"timestamp\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",
+            \"run_id\": \"${{ github.run_id }}\",
+            \"run_number\": \"${{ github.run_number }}\"
+          }" > dist/build-metadata.json
+
+      - name: Upload immutable artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.sha }}
+          path: dist/
+          retention-days: 90
+
+      # --- Docker (uncomment if containerized) ---
+      # - name: Build container image
+      #   run: |
+      #     docker build \
+      #       --tag ${{ github.repository }}:${{ github.sha }} \
+      #       --tag ${{ github.repository }}:latest \
+      #       --label "org.opencontainers.image.revision=${{ github.sha }}" \
+      #       .
+      #
+      # - name: Push to registry
+      #   run: |
+      #     echo "${{ secrets.REGISTRY_TOKEN }}" | docker login -u ${{ secrets.REGISTRY_USER }} --password-stdin
+      #     docker push ${{ github.repository }}:${{ github.sha }}
+      #     docker push ${{ github.repository }}:latest

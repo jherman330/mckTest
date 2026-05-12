@@ -1,0 +1,35 @@
+{
+  "_comment": [
+    "Personal MCP configuration. Copy to: ~/.factory/mcp.json",
+    "These servers follow you across all projects.",
+    "User config overrides project config when both define the same server.",
+    "OAuth tokens are stored in your system keyring, not per-project.",
+    "To add via CLI: droid mcp add <name> <url> --type http"
+  ],
+  "mcpServers": {
+    "_comment_linear": "Linear — issue tracking (uses OAuth, authenticate via /mcp)",
+    "linear": {
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp",
+      "disabled": true
+    },
+    "_comment_figma": "Figma — design exploration (uses OAuth, authenticate via /mcp)",
+    "figma": {
+      "type": "http",
+      "url": "https://mcp.figma.com/mcp",
+      "disabled": true
+    },
+    "_comment_notion": "Notion — docs and wikis (uses OAuth, authenticate via /mcp)",
+    "notion": {
+      "type": "http",
+      "url": "https://mcp.notion.com/mcp",
+      "disabled": true
+    },
+    "_comment_sentry": "Sentry — error tracking (uses OAuth, authenticate via /mcp)",
+    "sentry": {
+      "type": "http",
+      "url": "https://mcp.sentry.dev/mcp",
+      "disabled": true
+    }
+  }
+}

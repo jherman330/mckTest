@@ -1,0 +1,141 @@
+# =============================================================================
+# AI Drift Detection — Cap 6 Sync Automation (Olympus ACP)
+# =============================================================================
+# Detects drift between specs/blueprints and implementation code.
+# Runs on PRs (scope-limited) and weekly (full repo scan).
+# Uses core-ai-runner with session continuity per PR.
+#
+# Maps to:
+#   PDLC Cap 6: Sync — Code must match specs
+#   PE-12:  Architecture overview matches implementation
+#   PE-13:  API/contract docs match implementation
+#   PE-18:  Documentation freshness
+#
+# PREREQUISITE: copilot environment with required secrets.
+#   See docs/AI-WORKFLOWS.md for setup instructions.
+# =============================================================================
+
+name: AI Drift Detection
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+    paths:
+      - 'src/**'
+      - 'specs/**'
+      - 'docs/**'
+  schedule:
+    - cron: '0 6 * * 3'    # Every Wednesday at 6 AM UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  pr-drift-check:
+    name: PR Drift Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 30
+    environment: copilot
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: List changed files
+        id: changes
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.event.pull_request.base.ref }}...HEAD)
+          echo "Changed files:"
+          echo "$CHANGED"
+          echo "$CHANGED" > changed-files.txt
+
+      - name: Run AI drift detection
+        uses: ey-org/.github/.github/actions/core-ai-runner@v1
+        with:
+          prompt-file: .github/workflows/agents/ai-drift-detection/pr-drift.md
+          session-key: drift-pr-${{ github.event.pull_request.number }}
+          session-strategy: auto
+          provider: copilot
+          model: ${{ vars.AI_MODEL || 'claude-sonnet-4-5-20250929' }}
+          timeout-minutes: '15'
+          github-token: ${{ secrets.COPILOT_MCP_GITHUB_PERSONAL_ACCESS_TOKEN }}
+          copilot-cli-token: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+      - name: Post drift report
+        if: always()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '## Cap 6 Drift Detection\n\n';
+
+            if (fs.existsSync('drift-report.md')) {
+              body += fs.readFileSync('drift-report.md', 'utf8');
+            } else {
+              body += 'No drift report generated.';
+            }
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c =>
+              c.user.type === 'Bot' && c.body.includes('Cap 6 Drift Detection')
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: body,
+              });
+            }
+
+  full-drift-scan:
+    name: Full Drift Scan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 45
+    environment: copilot
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run full drift scan
+        uses: ey-org/.github/.github/actions/core-ai-runner@v1
+        with:
+          prompt-file: .github/workflows/agents/ai-drift-detection/full-scan.md
+          session-key: drift-full-scan
+          session-strategy: fresh
+          provider: copilot
+          model: ${{ vars.AI_MODEL || 'claude-sonnet-4-5-20250929' }}
+          timeout-minutes: '30'
+          github-token: ${{ secrets.COPILOT_MCP_GITHUB_PERSONAL_ACCESS_TOKEN }}
+          copilot-cli-token: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+      - name: Create issue for findings
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f drift-report.md ] && [ -s drift-report.md ]; then
+            gh issue create \
+              --title "Cap 6 Drift Report — $(date +%Y-%m-%d)" \
+              --body-file drift-report.md \
+              --label "drift,maintenance" || true
+          fi

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": "if [ -f .cursor/hooks/pdlc-block-unsafe-git.py ]; then python3 .cursor/hooks/pdlc-block-unsafe-git.py; fi",
+        "matcher": "Shell"
+      },
+      {
+        "command": "if [ -f .cursor/hooks/pdlc-pre-commit-verify.py ]; then python3 .cursor/hooks/pdlc-pre-commit-verify.py; fi",
+        "matcher": "Shell"
+      },
+      {
+        "command": "if [ -f .cursor/hooks/pdlc-update-check.py ]; then python3 .cursor/hooks/pdlc-update-check.py; fi",
+        "matcher": "Shell"
+      }
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+{
+    "name": "pdlc-agents-plugin",
+    "github_repo_url": "https://github.com/ey-org/pdlc-agent-plugins",
+    "features": [
+        {
+            "name": "Plugin Framework",
+            "description": "Plugin management, installation, and cross-harness infrastructure",
+            "features": [
+                {
+                    "name": "Plugin Infrastructure",
+                    "description": "Core installation, status, and verification tooling",
+                    "features": [
+                        {
+                            "name": "Agent-Driven Plugin Installer",
+                            "description": "Skill-guided plugin installation via natural language"
+                        },
+                        {
+                            "name": "Cross-Harness Plugin Installation",
+                            "description": "Unified install across Droid, Cursor, and Copilot"
+                        },
+                        {
+                            "name": "Plugin Status Discovery",
+                            "description": "Installed and available plugin reporting"
+                        },
+                        {
+                            "name": "Third-Party Plugin Registry",
+                            "description": "External plugin index and registration"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Plugins",
+            "description": "A collection of plugins that can be installed and used to enhance the capabilities of the PDLC agents.",
+            "features": [
+                {
+                    "name": "pdlc-artifacts",
+                    "description": "Local-file brownfield slicing and reverse-engineering workflow for PDLC artifacts"
+                },
+                {
+                    "name": "pdlc-agent-guardrails",
+                    "description": "Universal agent behavior patterns for safer, more deliberate AI coding."
+                },
+                {
+                    "name": "pdlc-agent-quality",
+                    "description": "Agentic AI development pattern \u2014 prompt safety, RAG evaluation, guardrail testing, and agent evaluation"
+                },
+                {
+                    "name": "pdlc-data-quality",
+                    "description": "Data platform development pattern \u2014 data governance, contracts, PII classification, schema evolution, and data quality"
+                },
+                {
+                    "name": "pdlc-quality-gates",
+                    "description": "PDLC execution-phase quality gates \u2014 skills, hooks, rules, and droids for execution enforcement"
+                },
+                {
+                    "name": "pdlc-focus-model",
+                    "description": "Shared Focus Model methodology \u2014 think/do separation, coherence pipeline, and context recovery"
+                },
+                {
+                    "name": "pdlc-skill-authoring",
+                    "description": "Generic skill-authoring protocol for creating high-quality SKILL.md definitions"
+                }
+            ]
+        }
+    ]
+}

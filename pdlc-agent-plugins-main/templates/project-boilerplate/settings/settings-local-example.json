@@ -1,0 +1,18 @@
+{
+  "_comment": [
+    "Personal overrides for this project. Copy to: .factory/settings.local.json",
+    "This file is .gitignored — your personal settings won't affect teammates.",
+    "Any setting here overrides .factory/settings.json for your machine only."
+  ],
+
+  "_comment_example_model": "Override the default model for this project",
+  "model": "sonnet",
+
+  "_comment_example_hooks": "Disable hooks temporarily for debugging",
+  "hooksDisabled": false,
+
+  "_comment_example_autonomy": "Set your preferred autonomy level",
+  "sessionDefaultSettings": {
+    "autonomyMode": "auto-medium"
+  }
+}

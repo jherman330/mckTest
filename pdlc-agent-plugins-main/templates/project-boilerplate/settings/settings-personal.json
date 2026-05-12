@@ -1,0 +1,33 @@
+{
+  "_comment": [
+    "Personal settings. Copy to: ~/.factory/settings.json",
+    "Applies across all projects. Overrides project settings.",
+    "Available settings: model, reasoningEffort, autonomyMode, diffMode,",
+    "cloudSessionSync, completionSound, commandAllowlist, commandDenylist,",
+    "hooksDisabled, enableDroidShield, includeCoAuthoredByDroid, etc.",
+    "Docs: https://docs.factory.ai/cli/configuration/settings.md"
+  ],
+
+  "_comment_model": "Default model. Options: opus, opus-4-6, opus-4-6-fast, sonnet, sonnet-4-6, gpt-5.4, gpt-5.2, gpt-5.2-codex, gpt-5.3-codex, haiku, gemini-3.1-pro, gemini-3-flash, droid-core, glm-5, kimi-k2.5, minimax-m2.5, custom-model",
+
+  "_comment_autonomy": "Autonomy level. Options: normal (manual approval), spec (planning only), auto-low (safe commands auto-approved), auto-medium (most commands auto-approved), auto-high (almost everything auto-approved)",
+
+  "sessionDefaultSettings": {
+    "autonomyMode": "auto-medium"
+  },
+
+  "hooks": {
+    "_comment_memory": "Memory capture hook — auto-saves # and ## prefixed messages to memory files",
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.factory/hooks/memory-capture.py"
+          }
+        ]
+      }
+    ]
+  }
+}

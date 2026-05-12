@@ -1,0 +1,46 @@
+# =============================================================================
+# AI PR Review — Olympus ACP Automated Code Review
+# =============================================================================
+# Calls the Olympus ACP reusable workflow for AI-powered code review.
+# Uses GitHub Copilot CLI as the AI provider with session continuity
+# across pushes.
+#
+# Maps to:
+#   AgenticCD:  Agent-assisted code review (Maker-Checker)
+#   PE-25:  Secret management (catches hardcoded secrets)
+#   PE-31:  Security hardening (catches injection, auth issues)
+#   PE-32:  Maintainability (flags readability issues)
+#   PE-42:  Test maintainability (reviews test quality)
+#
+# PREREQUISITE: copilot environment with required secrets.
+#   See docs/AI-WORKFLOWS.md for setup instructions.
+# =============================================================================
+
+name: AI PR Review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  security-events: read
+  actions: read
+  checks: read
+  deployments: write
+
+jobs:
+  ai-review:
+    if: |
+      github.event.pull_request.draft == false &&
+      !contains(github.event.pull_request.user.login, '[bot]') &&
+      !contains(github.event.pull_request.title, '[skip-review]')
+    uses: ey-org/.github/.github/workflows/ai-pr-review.yml@v1
+    with:
+      pr-number: ${{ github.event.pull_request.number }}
+      repository: ${{ github.repository }}
+      provider: copilot
+      model: ${{ vars.AI_MODEL || 'claude-sonnet-4-5-20250929' }}
+    secrets: inherit

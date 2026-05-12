@@ -1,0 +1,143 @@
+# =============================================================================
+# PDLC Coverage Governance — PE-39 Coverage Thresholds
+# =============================================================================
+# Runs test coverage on PRs and enforces a minimum threshold.
+# Prevents "Coverage Theater" (high coverage with low defect-detection power).
+#
+# Maps to:
+#   PE-39:  Coverage governance (thresholds enforced with quality interpretation)
+#   PE-35:  Behavioral coverage (critical paths exercised)
+#   PE-40:  Mutation/falsification signal (coverage as floor, not proxy)
+#
+# CUSTOMIZE:
+#   - Adjust COVERAGE_THRESHOLD for your project (80 is a reasonable floor)
+#   - Replace coverage commands with your framework's equivalent
+#   - Adjust coverage config path if needed
+# =============================================================================
+
+name: Coverage
+
+# SECURITY: Action references use version tags for readability.
+# For production, pin to full commit SHAs.
+# See: https://docs.github.com/en/actions/security-for-github-actions
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+
+jobs:
+  coverage:
+    name: Test Coverage
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+
+    env:
+      COVERAGE_THRESHOLD: 80  # Minimum overall line coverage percentage
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - run: npm ci
+
+      # --- Node.js / Vitest ---
+      - name: Run tests with coverage
+        run: npm test -- --coverage --reporter=default
+        env:
+          CI: true
+
+      # --- Python (uncomment if needed) ---
+      # - run: pytest --cov=src --cov-report=json --cov-report=term-missing
+
+      - name: Check coverage threshold
+        run: |
+          # Parse coverage from Vitest JSON output
+          # CUSTOMIZE: Adjust path and jq query for your coverage reporter
+          if [ -f coverage/coverage-summary.json ]; then
+            TOTAL=$(cat coverage/coverage-summary.json | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          total = data.get('total', {})
+          lines = total.get('lines', {}).get('pct', 0)
+          print(f'{lines:.1f}')
+          ")
+            echo "Total line coverage: ${TOTAL}%"
+
+            if python3 -c "exit(0 if float('$TOTAL') >= $COVERAGE_THRESHOLD else 1)"; then
+              echo "Coverage meets threshold (${TOTAL}% >= ${COVERAGE_THRESHOLD}%)"
+            else
+              echo "::error::Coverage below threshold: ${TOTAL}% < ${COVERAGE_THRESHOLD}%"
+              exit 1
+            fi
+          else
+            echo "::warning::Coverage report not found. Ensure coverage is configured."
+          fi
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+      - name: Comment coverage on PR
+        if: always()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '## Test Coverage Report\n\n';
+
+            try {
+              const data = JSON.parse(fs.readFileSync('coverage/coverage-summary.json', 'utf8'));
+              const total = data.total || {};
+              const lines = (total.lines || {}).pct || 0;
+              const branches = (total.branches || {}).pct || 0;
+              const functions = (total.functions || {}).pct || 0;
+              const statements = (total.statements || {}).pct || 0;
+              const threshold = process.env.COVERAGE_THRESHOLD || 80;
+
+              const status = lines >= threshold ? 'PASS' : 'FAIL';
+              const icon = status === 'PASS' ? 'white_check_mark' : 'x';
+
+              body += `| Metric | Coverage |\n|--------|----------|\n`;
+              body += `| Lines | ${lines.toFixed(1)}% |\n`;
+              body += `| Branches | ${branches.toFixed(1)}% |\n`;
+              body += `| Functions | ${functions.toFixed(1)}% |\n`;
+              body += `| Statements | ${statements.toFixed(1)}% |\n\n`;
+              body += `**Threshold:** ${threshold}% | **Status:** :${icon}: ${status}`;
+            } catch (e) {
+              body += 'Coverage data not available.';
+            }
+
+            // Find and update existing comment or create new one
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c =>
+              c.user.type === 'Bot' && c.body.includes('Test Coverage Report')
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: body,
+              });
+            }

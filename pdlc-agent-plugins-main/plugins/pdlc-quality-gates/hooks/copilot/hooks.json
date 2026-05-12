@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "if [ -f .github/hooks/pdlc-block-unsafe-git.py ]; then python3 .github/hooks/pdlc-block-unsafe-git.py; fi",
+        "timeout": 15
+      },
+      {
+        "type": "command",
+        "command": "if [ -f .github/hooks/pdlc-pre-commit-verify.py ]; then python3 .github/hooks/pdlc-pre-commit-verify.py; fi",
+        "timeout": 15
+      },
+      {
+        "type": "command",
+        "command": "if [ -f .github/hooks/pdlc-update-check.py ]; then python3 .github/hooks/pdlc-update-check.py; fi",
+        "timeout": 15
+      }
+    ]
+  }
+}

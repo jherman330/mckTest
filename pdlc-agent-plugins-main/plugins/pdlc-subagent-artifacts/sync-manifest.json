@@ -1,0 +1,20 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "pdlc-subagent-artifacts",
+  "version": "0.1.0",
+  "description": "Subagent-native brownfield artifact workflow with thin coordination and narrow workers",
+  "docs_root": "../../docs/pdlc/plugins/pdlc-subagent-artifacts",
+  "features": [
+    {
+      "title": "Subagent-Native Brownfield Artifacts",
+      "requirement": "requirements/subagent-native-brownfield-artifacts.md",
+      "blueprint": "foundry/subagent-native-brownfield-artifacts.md"
+    }
+  ],
+  "artifacts": {
+    "folder": "PDLC Subagent Artifacts",
+    "source": "references/",
+    "glob": "**/*.md"
+  },
+  "exclude": ["inputs/"]
+}

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-python:
+    name: Python Lint (ruff + pyright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install tools
+        run: pip install ruff==0.15.9 pyright==1.1.408
+
+      - name: Ruff check
+        run: ruff check lib/ plugins/ --exclude='**/.venv/**,**/node_modules/**'
+
+      - name: Pyright check
+        run: pyright lib/ plugins/
+
+  lint-shell:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Run shellcheck
+        run: |
+          shellcheck -x -s bash \
+            $(find . -maxdepth 1 -name '*.sh') \
+            lib/common.sh \
+            $(find plugins -name '*.sh' -not -path '*/node_modules/*' -not -path '*/.venv/*')
+
+  test-lib:
+    name: Shared Library Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install pytest
+        run: pip install pytest==9.0.2
+
+      - name: Run lib tests
+        run: python -m pytest lib/tests/ -v --tb=short
+
+  check-blocked-list-sync:
+    name: Blocked-List Sync Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Verify blocked-command lists are in sync
+        run: python3 lib/check_blocked_sync.py

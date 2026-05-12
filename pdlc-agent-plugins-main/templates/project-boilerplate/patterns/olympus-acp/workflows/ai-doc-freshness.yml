@@ -1,0 +1,98 @@
+# =============================================================================
+# AI Doc Freshness — Stale Documentation Detection (Olympus ACP)
+# =============================================================================
+# Monthly scan for stale documentation that no longer matches the codebase.
+# Creates a GitHub issue with findings and optional automated fixes.
+#
+# Maps to:
+#   PE-18:  Documentation freshness
+#   PE-11:  Purpose clarity
+#   PE-13:  API/contract docs
+#   PE-17:  Change log discipline
+#
+# PREREQUISITE: copilot environment with required secrets.
+#   See docs/AI-WORKFLOWS.md for setup instructions.
+# =============================================================================
+
+name: AI Doc Freshness
+
+on:
+  schedule:
+    - cron: '0 8 1 * *'    # First day of every month at 8 AM UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  doc-freshness:
+    name: AI Documentation Freshness Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: copilot
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Collect freshness data
+        run: |
+          RECENT_DOCS=$(git log --since="90 days ago" --name-only --pretty="" -- 'docs/*.md' | sort -u)
+          STALE_DOCS=""
+          while IFS= read -r file; do
+            if [ -n "$file" ] && ! echo "$RECENT_DOCS" | grep -qF "$file"; then
+              STALE_DOCS="${STALE_DOCS}${file}"$'\n'
+            fi
+          done < <(find docs/ -name "*.md" 2>/dev/null)
+          RECENT_CODE=$(git log --since="90 days ago" --name-only --pretty="" -- 'src/' | sort -u | head -50)
+
+          echo "$STALE_DOCS" > stale-docs.txt
+          echo "$RECENT_CODE" > recent-code.txt
+
+      - name: Run AI freshness check
+        uses: ey-org/.github/.github/actions/core-ai-runner@v1
+        with:
+          prompt-file: .github/workflows/agents/ai-doc-freshness/freshness.md
+          session-key: doc-freshness-monthly
+          session-strategy: fresh
+          provider: copilot
+          model: ${{ vars.AI_MODEL || 'claude-sonnet-4-5-20250929' }}
+          timeout-minutes: '20'
+          github-token: ${{ secrets.COPILOT_MCP_GITHUB_PERSONAL_ACCESS_TOKEN }}
+          copilot-cli-token: ${{ secrets.COPILOT_CLI_TOKEN }}
+
+      - name: Create PR for doc updates
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            BRANCH="docs-freshness-$(date +%Y%m%d)"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+
+            git checkout -b "$BRANCH"
+            git add docs/ freshness-report.md 2>/dev/null || true
+            git commit -m "docs: automated freshness updates"
+            git push origin "$BRANCH"
+
+            gh pr create \
+              --title "Documentation freshness updates — $(date +%Y-%m-%d)" \
+              --body "Automated documentation freshness updates from AI Doc Freshness check." \
+              --label "documentation,maintenance" || true
+          fi
+
+      - name: Create issue for findings
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f freshness-report.md ] && [ -s freshness-report.md ]; then
+            gh issue create \
+              --title "Documentation freshness report — $(date +%Y-%m-%d)" \
+              --body-file freshness-report.md \
+              --label "documentation" || true
+          fi

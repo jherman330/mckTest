@@ -1,0 +1,42 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "pdlc-data-quality",
+  "version": "0.1.0",
+  "description": "Data platform development pattern — skills and rules for data quality, contracts, PII classification, and schema evolution",
+  "docs_root": "../../docs/pdlc/plugins/pdlc-data-quality",
+  "features": [
+    {
+      "title": "Data Governance",
+      "requirement": "requirements/data-governance.md",
+      "blueprint": "foundry/data-governance.md",
+      "children": [
+        {
+          "title": "Data Quality",
+          "requirement": "requirements/data-governance/data-quality.md",
+          "blueprint": "foundry/data-governance/data-quality.md"
+        },
+        {
+          "title": "Data Contracts",
+          "requirement": "requirements/data-governance/data-contracts.md",
+          "blueprint": "foundry/data-governance/data-contracts.md"
+        },
+        {
+          "title": "PII Classification",
+          "requirement": "requirements/data-governance/pii-classification.md",
+          "blueprint": "foundry/data-governance/pii-classification.md"
+        },
+        {
+          "title": "Schema Evolution",
+          "requirement": "requirements/data-governance/schema-evolution.md",
+          "blueprint": "foundry/data-governance/schema-evolution.md"
+        },
+        {
+          "title": "Data Retention",
+          "requirement": "requirements/data-governance/data-retention.md",
+          "blueprint": "foundry/data-governance/data-retention.md"
+        }
+      ]
+    }
+  ],
+  "exclude": ["inputs/"]
+}

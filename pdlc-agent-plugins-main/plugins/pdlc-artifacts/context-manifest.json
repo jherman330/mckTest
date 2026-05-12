@@ -1,0 +1,116 @@
+{
+  "plugin": "pdlc-artifacts",
+  "bundles": {
+    "design-authoring": {
+      "entrypoint": "skills/pdlc-design-authoring/SKILL.md",
+      "required": [
+        "references/templates/feature-specification.md",
+        "references/syntax-guide.md"
+      ],
+      "conditional": [
+        "references/beat-taxonomy.md",
+        "references/engineering-dimensions.md",
+        "references/examples/e-commerce-feature-specification-brownfield.md",
+        "references/methodology.md",
+        "references/traceability/specification-traceability.md"
+      ],
+      "budget_tokens": 12000
+    },
+    "product-authoring": {
+      "entrypoint": "skills/pdlc-product-authoring/SKILL.md",
+      "required": [
+        "references/templates/feature-requirements.md",
+        "references/syntax-guide.md"
+      ],
+      "conditional": [
+        "references/examples/e-commerce-frd.md",
+        "references/methodology.md",
+        "references/traceability/requirements-traceability.md"
+      ],
+      "budget_tokens": 12000
+    },
+    "implementation-authoring": {
+      "entrypoint": "skills/pdlc-implementation-authoring/SKILL.md",
+      "required": [
+        "references/templates/work-item.md",
+        "references/syntax-guide.md"
+      ],
+      "conditional": [
+        "references/beat-taxonomy.md",
+        "references/engineering-dimensions.md",
+        "references/examples/e-commerce-work-item.md",
+        "references/methodology.md"
+      ],
+      "budget_tokens": 12000
+    },
+    "brownfield-frd": {
+      "entrypoint": "skills/pdlc-product-brownfield/SKILL.md",
+      "required": [
+        "references/brownfield/core-rules.md",
+        "references/syntax/core-ids-and-mentions.md",
+        "references/recipes/brownfield-frd.md",
+        "references/templates/feature-requirements.md"
+      ],
+      "conditional": [
+        "references/brownfield-conventions.md",
+        "references/brownfield-syntax-guide.md",
+        "references/examples/e-commerce-frd.md",
+        "references/traceability/requirements-traceability.md"
+      ],
+      "budget_tokens": 10000
+    },
+    "brownfield-feature-specification": {
+      "entrypoint": "skills/pdlc-design-brownfield/SKILL.md",
+      "required": [
+        "references/brownfield/core-rules.md",
+        "references/syntax/core-ids-and-mentions.md",
+        "references/recipes/brownfield-feature-specification.md",
+        "references/templates/feature-specification.md"
+      ],
+      "conditional": [
+        "references/brownfield-conventions.md",
+        "references/brownfield-syntax-guide.md",
+        "references/examples/e-commerce-feature-specification-brownfield.md",
+        "references/traceability/specification-traceability-brownfield.md"
+      ],
+      "budget_tokens": 10000
+    },
+    "brownfield-work-items": {
+      "entrypoint": "skills/pdlc-work-items/SKILL.md",
+      "required": [
+        "references/brownfield/core-rules.md",
+        "references/syntax/core-ids-and-mentions.md",
+        "references/recipes/brownfield-work-items.md",
+        "references/templates/work-item.md"
+      ],
+      "conditional": [
+        "references/brownfield-conventions.md",
+        "references/brownfield-syntax-guide.md",
+        "references/examples/e-commerce-work-item.md",
+        "references/methodology.md"
+      ],
+      "budget_tokens": 10000
+    },
+    "brownfield-foundation": {
+      "entrypoint": "skills/pdlc-foundation-specifications-brownfield/SKILL.md",
+      "required": [
+        "references/brownfield/core-rules.md",
+        "references/syntax/core-ids-and-mentions.md",
+        "references/recipes/brownfield-foundation-specifications.md"
+      ],
+      "conditional": [
+        "references/brownfield-conventions.md",
+        "references/brownfield-syntax-guide.md",
+        "references/templates/system-diagram.md",
+        "references/templates/container-specification.md",
+        "references/templates/component-specification.md",
+        "references/examples/e-commerce-component-specification-brownfield.md"
+      ],
+      "budget_tokens": 12000
+    }
+  },
+  "human_only": [
+    "docs/tutorial-greenfield.md",
+    "docs/tutorial-brownfield.md"
+  ]
+}

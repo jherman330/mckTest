@@ -1,0 +1,54 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "pdlc-quality-gates",
+  "version": "0.1.0",
+  "description": "PDLC execution-phase quality gates \u2014 skills, hooks, rules, and droids for execution enforcement",
+  "docs_root": "../../docs/pdlc/plugins/pdlc-quality-gates",
+  "features": [
+    {
+      "title": "Work Order Execution Discipline",
+      "requirement": "requirements/work-order-execution.md",
+      "blueprint": "foundry/work-order-execution.md"
+    },
+    {
+      "title": "Traceability System",
+      "requirement": "requirements/traceability-system.md",
+      "blueprint": "foundry/traceability-system.md"
+    },
+    {
+      "title": "Engineering Standards",
+      "requirement": "requirements/engineering-standards.md",
+      "blueprint": "foundry/engineering-standards.md",
+      "children": [
+        {
+          "title": "Behavioral Specification (BDD/ATDD)",
+          "requirement": "requirements/engineering-standards/behavioral-specification.md",
+          "blueprint": "foundry/engineering-standards/behavioral-specification.md"
+        },
+        {
+          "title": "Testing Pyramid",
+          "requirement": "requirements/engineering-standards/testing-pyramid.md",
+          "blueprint": "foundry/engineering-standards/testing-pyramid.md"
+        },
+        {
+          "title": "Architectural Review",
+          "requirement": "requirements/engineering-standards/architectural-review.md",
+          "blueprint": "foundry/engineering-standards/architectural-review.md"
+        },
+        {
+          "title": "Project-Wide Standards",
+          "requirement": "requirements/engineering-standards/project-standards.md",
+          "blueprint": "foundry/engineering-standards/project-standards.md"
+        },
+        {
+          "title": "Safety Hooks",
+          "requirement": "requirements/engineering-standards/safety-hooks.md",
+          "blueprint": "foundry/engineering-standards/safety-hooks.md"
+        }
+      ]
+    }
+  ],
+  "exclude": [
+    "inputs/"
+  ]
+}

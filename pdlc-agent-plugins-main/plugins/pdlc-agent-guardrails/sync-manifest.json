@@ -1,0 +1,50 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "pdlc-agent-guardrails",
+  "version": "0.1.0",
+  "description": "Context-aware behavioral guardrails and universal governance rules for AI coding agents",
+  "docs_root": "../../docs/pdlc/plugins/pdlc-agent-guardrails",
+  "features": [
+    {
+      "title": "Action & Intent Governance",
+      "requirement": "requirements/action-intent-governance.md",
+      "blueprint": "foundry/action-intent-governance.md"
+    },
+    {
+      "title": "Artifact & Output Quality",
+      "requirement": "requirements/artifact-output-quality.md",
+      "blueprint": "foundry/artifact-output-quality.md"
+    },
+    {
+      "title": "Context-Aware Reference Loading",
+      "requirement": "requirements/context-aware-reference-loading.md",
+      "blueprint": "foundry/context-aware-reference-loading.md"
+    },
+    {
+      "title": "Work Evidence & Anti-Scheming",
+      "requirement": "requirements/work-evidence.md",
+      "blueprint": "foundry/work-evidence.md"
+    },
+    {
+      "title": "Git & Code Review Discipline",
+      "requirement": "requirements/git-code-review-discipline.md",
+      "blueprint": "foundry/git-code-review-discipline.md"
+    },
+    {
+      "title": "Agent Personas",
+      "requirement": "requirements/agent-personas.md",
+      "blueprint": "foundry/agent-personas.md"
+    },
+    {
+      "title": "Socratic Method Overlay",
+      "requirement": "requirements/socratic-overlay.md",
+      "blueprint": "foundry/socratic-overlay.md"
+    }
+  ],
+  "artifacts": {
+    "folder": "Agent Guardrails",
+    "source": "references/",
+    "glob": "*.md"
+  },
+  "exclude": ["inputs/"]
+}

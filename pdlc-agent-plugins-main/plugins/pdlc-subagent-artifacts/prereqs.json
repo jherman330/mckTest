@@ -1,0 +1,5 @@
+{
+  "depends_on": [],
+  "recommends": ["pdlc-artifacts", "pdlc-focus-model"],
+  "dependencies": {}
+}

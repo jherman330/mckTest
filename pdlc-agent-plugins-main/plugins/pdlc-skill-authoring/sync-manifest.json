@@ -1,0 +1,17 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "pdlc-skill-authoring",
+  "version": "0.1.0",
+  "description": "Guidance for authoring high-quality reusable SKILL.md definitions",
+  "docs_root": "../../docs/pdlc/plugins/pdlc-skill-authoring",
+  "features": [
+    {
+      "title": "Skill Authoring Protocol",
+      "requirement": "requirements/skill-authoring-protocol.md",
+      "blueprint": "foundry/skill-authoring-protocol.md"
+    }
+  ],
+  "exclude": [
+    "inputs/"
+  ]
+}
