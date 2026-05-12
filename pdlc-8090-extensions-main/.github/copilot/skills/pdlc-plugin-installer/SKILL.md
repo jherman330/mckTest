@@ -1,0 +1,1 @@
+../../../../.agents/skills/pdlc-plugin-installer/SKILL.md

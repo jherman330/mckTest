@@ -1,0 +1,54 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "8090-pdlc-artifacts",
+  "version": "0.1.0",
+  "description": "PDLC artifact authoring — requirements, blueprints, work orders, and artifact documentation conventions",
+  "docs_root": "../../docs/pdlc/plugins/8090-pdlc-artifacts",
+  "features": [
+    {
+      "title": "PDLC Authoring",
+      "requirement": "requirements/pdlc-authoring.md",
+      "blueprint": "blueprints/pdlc-authoring.md",
+      "children": [
+        {
+          "title": "Requirements Authoring",
+          "requirement": "requirements/pdlc-authoring/requirements-authoring.md",
+          "blueprint": "blueprints/pdlc-authoring/requirements-authoring.md"
+        },
+        {
+          "title": "Blueprint Authoring",
+          "requirement": "requirements/pdlc-authoring/blueprint-authoring.md",
+          "blueprint": "blueprints/pdlc-authoring/blueprint-authoring.md"
+        },
+        {
+          "title": "Work Order Decomposition",
+          "requirement": "requirements/pdlc-authoring/work-order-decomposition.md",
+          "blueprint": "blueprints/pdlc-authoring/work-order-decomposition.md"
+        }
+      ]
+    },
+    {
+      "title": "Artifact Methodology & Templates",
+      "requirement": "requirements/agent-methodology-governance.md",
+      "blueprint": "blueprints/agent-methodology-governance.md",
+      "children": [
+        {
+          "title": "Document Methodology & Conventions",
+          "requirement": "requirements/agent-methodology-governance/document-methodology-conventions.md",
+          "blueprint": "blueprints/agent-methodology-governance/document-methodology-conventions.md"
+        },
+        {
+          "title": "Document Templates & Examples",
+          "requirement": "requirements/agent-methodology-governance/document-templates-examples.md",
+          "blueprint": "blueprints/agent-methodology-governance/document-templates-examples.md"
+        }
+      ]
+    }
+  ],
+  "artifacts": {
+    "folder": "PDLC Methodology",
+    "source": "../../plugins/8090-pdlc-artifacts/references/",
+    "glob": "**/*.md"
+  },
+  "exclude": ["inputs/"]
+}

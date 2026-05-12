@@ -1,0 +1,50 @@
+{
+  "title": "Artifacts (file & folder) endpoints",
+  "captured_at": "2026-05-08",
+  "base_path": "/common/artifacts (NOT under /v2/project/{pid}/...). project_id is a query param.",
+  "endpoints": {
+    "GET /common/artifacts?project_id={pid}": {
+      "purpose": "List artifacts in a project (flat list with parent_folder_id linking).",
+      "response_200": {"results": [{"id": "uuid", "project_id": "uuid", "organization_id": "uuid", "name": "string", "size": "int (bytes)", "file_type": "MIME or null (folders)", "artifact_type": "file|folder", "s3_uri": "string|null (folders)", "text_content": "string|null", "parent_folder_id": "uuid|null", "created_at": "ISO", "updated_at": "ISO", "created_by": "uuid", "supported_by_agent": "bool"}]}
+    },
+    "POST /common/artifacts?project_id={pid}": {
+      "purpose": "Create an artifact (file OR folder). Returns artifact + presigned upload URL for files.",
+      "request_body": {
+        "name": "string (REQUIRED)",
+        "size": "int (REQUIRED — 0 for folder)",
+        "artifact_type": "file|folder (REQUIRED)",
+        "api_base_url": "string (REQUIRED — typically the api host)",
+        "file_type": "MIME (file only)",
+        "parent_folder_id": "uuid (optional)"
+      },
+      "response_200": {
+        "artifact": "<artifact object as in list>",
+        "presigned_url": "string|null (S3 PUT URL when artifact_type=file; null for folder)",
+        "access_url": "string|null",
+        "processing_task_id": "uuid|null (set when server queues async processing — e.g. text extraction)"
+      }
+    },
+    "GET /common/artifacts/{id}?project_id={pid}": {"purpose": "Fetch a single artifact (no body content)."},
+    "POST /common/artifacts/{id}/access-url": {
+      "purpose": "Mint a fresh access URL for the artifact (server-side generated download URL pointing back to the API).",
+      "request_body": {"api_base_url": "string (REQUIRED)"},
+      "response_200": {"access_url": "https://api.factory.8090.dev/common/artifacts/{id}/download"},
+      "notes": "This is the link the UI hands to chat agents/embeds; not a presigned S3 URL — it points back to the API which then 307s to S3."
+    },
+    "GET /common/artifacts/{id}/download": {
+      "purpose": "307 redirect to a presigned S3 GET URL for the artifact bytes.",
+      "auth": "JWT (the redirect target is presigned and works without further auth).",
+      "notes": "Plugin should follow the redirect and stream from S3, not parse the body."
+    },
+    "DELETE /common/artifacts/{id}?project_id={pid}": {
+      "purpose": "Delete an artifact (file or folder).",
+      "response_200": {"success": true, "message": "Artifact with ID {id} deleted"},
+      "notes": "Untested: cascade behavior for non-empty folders. Likely deletes children but should be confirmed before plugin exposes a recursive delete helper."
+    }
+  },
+  "GAPS_AND_LIMITS": [
+    "PATCH /common/artifacts/{id} returns 405 Method Not Allowed — there is NO rename/move endpoint. To 'rename', plugin must DELETE + re-create with the same s3_uri (impossible) OR accept that names are immutable. Confirmed UI has no rename UX either.",
+    "Upload flow is two-step: (1) POST /common/artifacts to register and get presigned_url (or call POST /access-url after to refresh), (2) PUT bytes directly to S3. Plugin must NOT push bytes to the 8090 API itself.",
+    "Folder cascade behavior on DELETE not yet exercised."
+  ]
+}

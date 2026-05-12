@@ -1,0 +1,40 @@
+{
+  "title": "Codebase repository, setup state, and PR linkage",
+  "captured_at": "2026-05-08",
+  "endpoints": {
+    "GET /common/codebase/repository?project_id={pid}": {
+      "purpose": "Get the GitHub repository connected to a project.",
+      "response_200_keys": ["id", "project_id", "name (owner/repo)", "url (https://github.com/...)", "branch (default branch tracked)", "current_task (Celery task object — recent indexing task with kwargs/state)"]
+    },
+    "POST /common/codebase/repository?project_id={pid}": {
+      "purpose": "Connect a new GitHub repo to a project.",
+      "request_body": {"name": "string in 'owner/repo' format (REQUIRED — server validates)", "project_id": "uuid (REQUIRED in body, even though it's also in query)"},
+      "validation": "Server enforces 'owner/repo' format and rejects with HTTPException 422 'Repository name must be in format owner/repo'."
+    },
+    "PUT /common/codebase/repository/{repo_id}?project_id={pid}": {
+      "purpose": "Update the connected repo (e.g. change tracked branch).",
+      "request_body_partial": "Empty body is no-op (200, leaves state unchanged). Likely accepts {branch, name, ...} fields.",
+      "notes": "PATCH/POST/DELETE on this resource path return 405 — full PUT is the only update verb."
+    },
+    "POST /common/codebase/repository/{repo_id}/reindex?project_id={pid}": {
+      "purpose": "Force a re-index of the repo. Returns 200 with task acceptance.",
+      "side_effects": "Triggers async indexing task (visible in current_task field on next GET)."
+    },
+    "GET /common/codebase/setup-state?project_id={pid}": {
+      "purpose": "Get current codebase setup state machine value.",
+      "response_200": {"setup_state": "repository_connected|<other states>", "repository": "<full repo object as in /repository GET>"},
+      "notes": "Plugin can use this single call to know both connection state AND repo identity instead of two GETs."
+    },
+    "GET /common/codebase/prs/search?project_id={pid}&...": {"purpose": "Search PRs across the connected repo. Read-only."},
+    "GET /v2/project/{pid}/work-orders/{wo_id}/github-linkage/prs": {
+      "purpose": "List PRs linked to a specific work order.",
+      "response_200": {"pull_requests": []},
+      "notes": "READ-ONLY at this path. POST/PATCH/DELETE all return 405. PR↔WO linkage is created server-side via webhook (PR description references WO key) — there is no API for the plugin/UI to imperatively link a PR to a WO."
+    }
+  },
+  "GAPS": [
+    "Plugin lacks codebase repository CRUD (GET/POST/PUT/reindex).",
+    "Plugin lacks setup-state GET.",
+    "PR linkage is read-only from the API perspective — any plugin 'link PR' UX must work via the GitHub webhook path (PR description must reference the WO key in a recognized format). Plugin should NOT promise an imperative link/unlink helper."
+  ]
+}

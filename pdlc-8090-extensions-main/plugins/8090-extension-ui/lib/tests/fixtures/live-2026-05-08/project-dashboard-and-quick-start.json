@@ -1,0 +1,45 @@
+{
+  "_meta": {
+    "captured_at": "2026-05-08T10:54-07:00",
+    "ui_version_at_capture": "0.35.3",
+    "purpose": "Close P1-14 — project Overview reads."
+  },
+  "endpoints": {
+    "GET /common/projects/{project_id}/dashboard": {
+      "status": 200,
+      "response_shape_keys": [
+        "refinery",
+        "foundry",
+        "planner",
+        "validator",
+        "codebase",
+        "pending_work_orders"
+      ],
+      "sub_shapes": {
+        "refinery": ["feature_nodes_count", "versions_count"],
+        "foundry": ["blueprints_total", "blueprints_filled_in"],
+        "planner": ["phases_total", "phases_completed", "work_orders_total", "work_orders_completed"],
+        "validator": ["feedback_actions", "total_actions"],
+        "codebase": ["repository_name", "repository_url", "repository_branch", "current_task", "total_files_indexed", "total_chunks_created"],
+        "pending_work_orders[*]": ["id", "title", "work_order_number", "assignee_name", "status", "updated_at", "phase_id", "phase_number"]
+      },
+      "auth": "Cognito Bearer accessToken",
+      "notes": "Aggregates project status across all PDLC modules. Read-only."
+    },
+    "GET /common/projects/{project_id}/quick-start": {
+      "status": 200,
+      "response_shape_keys": ["selected_path", "items", "all_initial_items_complete", "all_items_complete"],
+      "items_shape": ["item_id", "completed", "auto_completed", "manually_completed"],
+      "known_item_ids": [
+        "upload_artifacts",
+        "connect_codebase",
+        "begin_requirements",
+        "write_feature_blueprint",
+        "create_one_work_order",
+        "connect_to_mcp"
+      ],
+      "auth": "Cognito Bearer accessToken",
+      "notes": "Read-only; the SPA tracks which onboarding tasks are complete."
+    }
+  }
+}

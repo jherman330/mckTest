@@ -1,0 +1,98 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "8090-extension-ui",
+  "version": "0.35.3",
+  "docs_root": "../../docs/pdlc/plugins/8090-extension-ui",
+  "features": [
+    {
+      "title": "Session Auth Management",
+      "requirement": "requirements/session-auth-management.md",
+      "blueprint": "blueprints/session-auth-management.md",
+      "children": [
+        {
+          "title": "Session Bootstrap",
+          "requirement": "requirements/session-auth-management/session-bootstrap.md",
+          "blueprint": "blueprints/session-auth-management/session-bootstrap.md"
+        },
+        {
+          "title": "Credential Management",
+          "requirement": "requirements/session-auth-management/credential-management.md",
+          "blueprint": "blueprints/session-auth-management/credential-management.md"
+        },
+        {
+          "title": "Cognito Authentication",
+          "requirement": "requirements/session-auth-management/cognito-authentication.md",
+          "blueprint": "blueprints/session-auth-management/cognito-authentication.md"
+        }
+      ]
+    },
+    {
+      "title": "8090 Sync Operations",
+      "requirement": "requirements/8090-sync-operations.md",
+      "blueprint": "blueprints/8090-sync-operations.md",
+      "children": [
+        {
+          "title": "Forward Sync (Pull)",
+          "requirement": "requirements/8090-sync-operations/forward-sync-pull.md",
+          "blueprint": "blueprints/8090-sync-operations/forward-sync-pull.md"
+        },
+        {
+          "title": "Backward Sync (Push)",
+          "requirement": "requirements/8090-sync-operations/backward-sync-push.md",
+          "blueprint": "blueprints/8090-sync-operations/backward-sync-push.md"
+        },
+        {
+          "title": "Content Validation",
+          "requirement": "requirements/8090-sync-operations/content-validation.md",
+          "blueprint": "blueprints/8090-sync-operations/content-validation.md"
+        },
+        {
+          "title": "ProseMirror Conversion",
+          "requirement": "requirements/8090-sync-operations/prosemirror-conversion.md",
+          "blueprint": "blueprints/8090-sync-operations/prosemirror-conversion.md"
+        },
+        {
+          "title": "Doc Sync Pipeline",
+          "requirement": "requirements/8090-sync-operations/doc-sync-pipeline.md",
+          "blueprint": "blueprints/8090-sync-operations/doc-sync-pipeline.md"
+        },
+        {
+          "title": "API Staleness Gate",
+          "requirement": "requirements/8090-sync-operations/api-staleness-gate.md",
+          "blueprint": "blueprints/8090-sync-operations/api-staleness-gate.md"
+        },
+        {
+          "title": "Operation State Machine",
+          "requirement": "requirements/8090-sync-operations/operation-state-machine.md",
+          "blueprint": "blueprints/8090-sync-operations/operation-state-machine.md"
+        }
+      ]
+    },
+    {
+      "title": "Session Continuity",
+      "requirement": "requirements/session-continuity.md",
+      "blueprint": "blueprints/session-continuity.md"
+    },
+    {
+      "title": "API Client & Artifact Writer",
+      "requirement": "requirements/api-client-artifact-writer.md",
+      "blueprint": "blueprints/api-client-artifact-writer.md"
+    },
+    {
+      "title": "Rename Operations",
+      "requirement": "requirements/rename-operations.md",
+      "blueprint": "blueprints/rename-operations.md"
+    },
+    {
+      "title": "Search, Schema Validation & SSE",
+      "requirement": "requirements/search-schema-validation-sse.md",
+      "blueprint": "blueprints/search-schema-validation-sse.md"
+    }
+  ],
+  "artifacts": {
+    "folder": "PDLC References",
+    "source": "references/",
+    "glob": "*.md"
+  },
+  "exclude": ["inputs/"]
+}

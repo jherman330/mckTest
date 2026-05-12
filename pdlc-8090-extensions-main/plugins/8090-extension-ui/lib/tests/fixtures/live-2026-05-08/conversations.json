@@ -1,0 +1,67 @@
+{
+  "_meta": {
+    "captured_at": "2026-05-08T10:58-07:00",
+    "ui_version_at_capture": "0.35.3",
+    "purpose": "Close P1-15 — conversations list path/param + events tail cursor pagination."
+  },
+  "endpoints": {
+    "GET /v2/project/{project_id}/conversations": {
+      "purpose": "List conversations for the current project, scoped to a single agent.",
+      "required_query_params": ["agent_name"],
+      "agent_name_enum": [
+        "requirements-agent",
+        "blueprints-agent",
+        "work-orders-agent",
+        "foundry-agent"
+      ],
+      "status_200_shape": {
+        "conversations": [
+          {
+            "id": "uuid",
+            "project_id": "uuid",
+            "agent_name": "string",
+            "user_id": "uuid",
+            "created_at": "ISO-8601",
+            "updated_at": "ISO-8601",
+            "title": "string"
+          }
+        ]
+      },
+      "status_422_when": "agent_name missing",
+      "notes": [
+        "There is NO 'all conversations' endpoint — the server requires per-agent scoping.",
+        "Replaces the legacy GET /common/conversations?project_id=...&agent_id=... which now 404s.",
+        "Note the parameter name change: legacy used `agent_id`, the v2 endpoint uses `agent_name`."
+      ]
+    },
+    "GET /v2/project/{project_id}/conversations/{conversation_id}/events/tail": {
+      "purpose": "Read the trailing N user messages (and their replies) from a conversation, with cursor pagination toward older events.",
+      "required_query_params": ["tail_user_messages"],
+      "optional_query_params": ["oldest_event_id"],
+      "status_200_shape": {
+        "conversation_id": "uuid",
+        "events": [
+          {
+            "id": "uuid",
+            "role": "user|assistant|...",
+            "content": "[{type, content}]  (user role)",
+            "parts": "[{type, id, content}]  (assistant role)",
+            "created_at": "float epoch seconds"
+          }
+        ],
+        "context_usage": "object | null",
+        "has_older_events": "bool",
+        "oldest_event_id": "uuid"
+      },
+      "pagination": "Pass `oldest_event_id` from a prior response to fetch older events. Loop until `has_older_events == false`.",
+      "notes": [
+        "tail_user_messages caps how many of the most recent user messages (with their assistant replies) are returned, before cursor takes effect."
+      ]
+    }
+  },
+  "legacy_dead": {
+    "GET /common/conversations": {
+      "status_404": "Confirmed dead. Plugin's prior list_conversations() called this and silently returned 404."
+    }
+  }
+}

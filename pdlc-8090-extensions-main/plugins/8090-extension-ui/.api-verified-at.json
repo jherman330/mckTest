@@ -1,0 +1,6 @@
+{
+  "verified_at": "2026-05-08T17:08:00.000000-07:00",
+  "api_version_at_verification": "0.35.3",
+  "changelog_version_at_verification": "0.34.0",
+  "probe_coverage": "50+ endpoints probed via Playwright browser session"
+}

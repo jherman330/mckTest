@@ -1,0 +1,21 @@
+{
+  "depends_on": ["8090-pdlc-artifacts"],
+  "dependencies": {
+    "pass": {
+      "required": true,
+      "check": "command -v pass",
+      "description": "Unix password manager for secret storage"
+    },
+    "gpg": {
+      "required": true,
+      "check": "command -v gpg",
+      "description": "GnuPG for pass encryption"
+    },
+    "node": {
+      "required": true,
+      "check": "command -v node",
+      "min_version": "18",
+      "description": "Node.js for Yjs collaborative editor sync"
+    }
+  }
+}

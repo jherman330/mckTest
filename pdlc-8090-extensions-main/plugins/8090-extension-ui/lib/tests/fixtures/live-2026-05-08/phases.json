@@ -1,0 +1,26 @@
+{
+  "title": "Work-order Phases CRUD",
+  "captured_at": "2026-05-08",
+  "endpoints": {
+    "GET /v2/project/{pid}/work-orders/phases/configuration": {
+      "purpose": "Get the project's phase list (configured phases used in work order grouping).",
+      "response_200_shape": "Direct list (NOT wrapped in {phases:[]}) — each item is a phase object: {id, project_id, organization_id, number, start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), created_at, updated_at, ...}.",
+      "notes": "Earlier confusion: response is a bare array. Plugin must iterate the response directly, not access .phases."
+    },
+    "POST /v2/project/{pid}/work-orders/phases": {
+      "purpose": "Create a new phase. CRITICAL: accepts EMPTY body — all fields are server-computed defaults.",
+      "request_body_optional": {"start_date": "YYYY-MM-DD (else server default)", "end_date": "YYYY-MM-DD (else server default)", "number": "int (else auto-assigned next)"},
+      "response_200": "Returns the created phase object (id, project_id, organization_id, number, start_date, end_date, created_at, updated_at).",
+      "danger": "Calling POST with {} produces a real phase. Plugin must NOT invoke this as a probe; use only when intent is to create. (I had to clean up phase #16 created during this walkthrough.)"
+    },
+    "DELETE /v2/project/{pid}/work-orders/phases/{phase_id}": {
+      "response_204": "(no body) — phase removed from configuration."
+    },
+    "Configuration endpoint write methods": "POST/PATCH/PUT all return 405 — there is no 'replace whole configuration' endpoint. Mutations must be per-phase."
+  },
+  "GAPS": [
+    "Plugin lacks phases CRUD wrappers (GET configuration, POST create, DELETE).",
+    "Plugin must defensively handle the bare-array response shape (no .phases wrapping).",
+    "No PATCH endpoint discovered for editing an existing phase's start_date/end_date — likely missing on server too. Worth re-probing if dates need to be mutated post-creation."
+  ]
+}

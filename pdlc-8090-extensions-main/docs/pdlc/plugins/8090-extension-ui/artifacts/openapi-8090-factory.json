@@ -1,0 +1,3530 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "8090 Software Factory API",
+    "version": "0.6.0",
+    "description": "Reverse-engineered OpenAPI specification for the 8090 Software Factory platform API.\n\nThis spec is derived from Playwright network captures, the existing `api_client_8090.py` client, and MCP tool signatures. It is intended to become the source of truth for a generated Python client, maintained via periodic Playwright-based validation.\n\n## Authentication\n\nAll endpoints (except Validator feedback) use **AWS Cognito JWT** bearer tokens.\n\n- **Provider**: AWS Cognito User Pools (us-west-2)\n- **User Pool ID**: `us-west-2_DkjvFswsI`\n- **Client ID**: `3fukmv0l6hb1bqm2rekvekmkn6` (public, no secret)\n- **Token type**: `accessToken` (NOT `idToken`)\n- **Header**: `Authorization: Bearer {accessToken}`\n- **Lifetime**: 3600 seconds (1 hour)\n- **Refresh**: `REFRESH_TOKEN_AUTH` flow with stored refresh token (~30 day lifetime)\n- **Login flow**: `USER_PASSWORD_AUTH` to `cognito-idp.us-west-2.amazonaws.com`\n\nThe Validator feedback endpoint uses a separate `X-App-Key` header.\n\n## Common Headers\n\nAll browser-originated requests include `X-Sofa-Active-Org-Id: {organization_uuid}`. This may be required for multi-org users.\n\n## API Versioning\n\nThe API uses **URL path versioning** (`/v1/`, `/v2/`) but does not return version or release headers. All responses include `server: uvicorn` and `x-trace-id` headers. No `X-Api-Version` or similar header was observed.\n\n## Server Details\n\nThe API runs on **Uvicorn** (Python ASGI). Response headers:\n- `server: uvicorn`\n- `x-trace-id: {hex-string}` (request tracing)\n\n## Confidence Levels\n\nEndpoints are annotated with `x-confidence` extensions:\n- `verified` — tested via live curl/Playwright capture with confirmed 200 response\n- `inferred` — high confidence based on URL pattern matching with verified siblings\n- `unknown` — needs investigation via network capture or trial-and-error\n\n## Collaborative Editing Caveat\n\nThe REST API writes to the document store (database), but the TipTap editor in the 8090 UI reads from a separate Yjs CRDT layer served via WebSocket. A REST-only save persists content for API reads but the editor may show stale content until the Yjs layer is synced. See the `x-websocket-endpoints` extension for protocol details.",
+    "contact": {
+      "name": "PDLC Agent Tools"
+    },
+    "license": {
+      "name": "Proprietary",
+      "identifier": "LicenseRef-Proprietary"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.factory.8090.dev",
+      "description": "8090 Software Factory Production API"
+    }
+  ],
+  "security": [
+    {
+      "CognitoBearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Blueprints",
+      "description": "Foundry module — blueprint CRUD and system diagrams"
+    },
+    {
+      "name": "Requirements",
+      "description": "Refinery module — requirement documents, features, and versioning"
+    },
+    {
+      "name": "Work Orders",
+      "description": "Planner module — work order lifecycle management"
+    },
+    {
+      "name": "Artifacts",
+      "description": "Common module — file and folder artifact management (S3-backed)"
+    },
+    {
+      "name": "Projects",
+      "description": "Common module — project metadata"
+    },
+    {
+      "name": "API Keys",
+      "description": "Common module — external API key management"
+    },
+    {
+      "name": "User",
+      "description": "Common module — user identity and session initialization"
+    },
+    {
+      "name": "Agent",
+      "description": "AI agent interactions — Foundry agent chat (SSE), edit suggestions, conversations, alerts"
+    },
+    {
+      "name": "Notifications",
+      "description": "Common module — user notification management (not project-scoped)"
+    },
+    {
+      "name": "Validator",
+      "description": "Integration feedback submission (uses X-App-Key auth, not Cognito)"
+    },
+    {
+      "name": "Settings",
+      "description": "Module settings — Refinery configuration, Foundry templates, Planner extraction config, custom skills, agent hooks"
+    }
+  ],
+  "paths": {
+    "/v2/project/{project_id}/blueprints/document/{blueprint_id}": {
+      "get": {
+        "operationId": "getBlueprint",
+        "summary": "Read a blueprint",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-client-method": "get_blueprint",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/blueprint_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blueprint content including markdown and ProseMirror representation",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BlueprintDocument" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "operationId": "updateBlueprint",
+        "summary": "Update blueprint content (DEPRECATED — read-only as of v0.31.0)",
+        "description": "This endpoint returned 405 Method Not Allowed as of API v0.31.0. Use POST /v2/project/{project_id}/blueprints/document/save instead.",
+        "deprecated": true,
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-client-method": "patch_blueprint",
+        "x-deprecated-since": "0.31.0",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/blueprint_id" }
+        ],
+        "responses": {
+          "405": { "description": "Method Not Allowed — PATCH is no longer accepted. Use POST .../document/save." }
+        }
+      }
+    },
+    "/v2/project/{project_id}/blueprints/document/save": {
+      "post": {
+        "operationId": "saveBlueprint",
+        "summary": "Save blueprint content",
+        "description": "Full document replace with optimistic concurrency via version_id (same pattern as requirements save). Replaces the deprecated PATCH endpoint.",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-client-method": "save_blueprint",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["version_id", "blueprint_document_id", "content_markdown", "content_prosemirror"],
+                "properties": {
+                  "version_id": {
+                    "type": "string",
+                    "description": "The top-level `id` field from the GET blueprint response (same naming trap as requirements)"
+                  },
+                  "blueprint_document_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Blueprint document UUID (NOT the sidebar navigation node id)"
+                  },
+                  "content_markdown": {
+                    "type": "string",
+                    "description": "Full markdown content of the blueprint"
+                  },
+                  "content_prosemirror": {
+                    "type": "string",
+                    "description": "ProseMirror JSON as a string (json.dumps(dict)), NOT a JSON object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Blueprint saved successfully" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "description": "Conflict — version_id is stale, re-fetch and retry" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/blueprints/document/tree": {
+      "get": {
+        "operationId": "listBlueprints",
+        "summary": "List blueprint navigation tree",
+        "description": "Returns the hierarchical blueprint tree including feature blueprints and system diagrams.",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-client-method": "list_blueprints",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blueprint navigation tree",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "system_diagrams": {
+                      "type": "array",
+                      "items": { "type": "object" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/foundry/projects/{project_id}/blueprintsv2/search": {
+      "get": {
+        "operationId": "searchBlueprints",
+        "summary": "Search blueprints by content",
+        "tags": ["Blueprints"],
+        "x-confidence": "unknown",
+        "x-investigation-notes": "May be client-side filtering over the list endpoint. Needs Playwright capture on the Foundry search bar.",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "pattern", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/page_size" }
+        ],
+        "responses": {
+          "200": { "description": "Search results", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/foundry/projects/{project_id}/blueprintsv2/diagrams": {
+      "post": {
+        "operationId": "createSystemDiagram",
+        "summary": "Create a system diagram",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-client-method": "create_system_diagram",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "diagram_skeleton"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "diagram_skeleton": { "type": "string", "description": "Mermaid diagram content in fenced code block" },
+                  "agent_instructions": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "System diagram created",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "blueprint_id": { "type": "string", "format": "uuid" }, "title": { "type": "string" } } } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/blueprints/document/needs-sync": {
+      "get": {
+        "operationId": "getBlueprintsSyncStatus",
+        "summary": "Check which blueprints need syncing",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "responses": {
+          "200": { "description": "Sync status", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/blueprints/blueprintv2_init/status": {
+      "get": {
+        "operationId": "getBlueprintInitStatus",
+        "summary": "Check blueprint initialization status",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "responses": {
+          "200": { "description": "Init status", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/foundry-old/{document_id}/comments/threads": {
+      "get": {
+        "operationId": "getBlueprintCommentThreads",
+        "summary": "Get comment threads on a document",
+        "description": "Used by both blueprint and requirement documents.",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [ { "$ref": "#/components/parameters/blueprint_id" } ],
+        "responses": {
+          "200": { "description": "Comment threads", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "createBlueprintCommentThread",
+        "summary": "Create a comment thread on a document",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["thread_id", "first_message_content", "is_flagged"],
+                "properties": {
+                  "thread_id": { "type": "string" },
+                  "first_message_content": { "type": "string" },
+                  "is_flagged": { "type": "boolean" },
+                  "flagged_category": { "type": ["string", "null"] },
+                  "mention_data": { "type": ["object", "null"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Thread created", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/foundry-old/{document_id}/comments/threads/{thread_id}/messages": {
+      "post": {
+        "operationId": "replyToBlueprintCommentThread",
+        "summary": "Reply to a comment thread",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/blueprint_id" },
+          { "name": "thread_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["content"],
+                "properties": {
+                  "content": { "type": "string" },
+                  "mention_data": { "type": ["object", "null"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Reply posted", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/foundry-old/{document_id}/comments/messages/{message_id}": {
+      "put": {
+        "operationId": "editCommentMessage",
+        "summary": "Edit a comment message",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["content"],
+                "properties": {
+                  "content": { "type": "string" },
+                  "mention_data": { "type": ["object", "null"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Message updated", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCommentMessage",
+        "summary": "Delete a comment message",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "responses": {
+          "204": { "description": "Message deleted" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/foundry-old/{document_id}/comments/threads/{thread_id}/resolve": {
+      "patch": {
+        "operationId": "resolveCommentThread",
+        "summary": "Mark a comment thread as resolved",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/blueprint_id" },
+          { "name": "thread_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Thread resolved", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/foundry-old/{document_id}/comments/threads/{thread_id}/unflag": {
+      "patch": {
+        "operationId": "unflagCommentThread",
+        "summary": "Unflag a comment thread",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/blueprint_id" },
+          { "name": "thread_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Thread unflagged", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/foundry-old/{document_id}/comments/threads/{thread_id}/flag": {
+      "patch": {
+        "operationId": "flagCommentThread",
+        "summary": "Flag a comment thread",
+        "tags": ["Blueprints"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/blueprint_id" },
+          { "name": "thread_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Thread flagged", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/document": {
+      "get": {
+        "operationId": "getRequirement",
+        "summary": "Read a requirement document",
+        "description": "The top-level `id` field in the response is the `version_id` needed for `saveRequirement`.",
+        "tags": ["Requirements"],
+        "x-confidence": "verified",
+        "x-client-method": "get_requirement",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "requirements_document_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Requirement document", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RequirementDocument" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/document/tree": {
+      "get": {
+        "operationId": "listRequirementsTree",
+        "summary": "List the requirements document tree",
+        "tags": ["Requirements"],
+        "x-confidence": "verified",
+        "x-client-method": "list_requirements_tree",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "responses": {
+          "200": { "description": "Requirements tree", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/document/save": {
+      "post": {
+        "operationId": "saveRequirement",
+        "summary": "Save a requirement document",
+        "description": "`content_prosemirror` MUST be a JSON-encoded string (double-serialized), NOT a JSON object.",
+        "tags": ["Requirements"],
+        "x-confidence": "verified",
+        "x-client-method": "save_requirement",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["version_id", "requirements_document_id", "content_markdown", "content_prosemirror"],
+                "properties": {
+                  "version_id": { "type": "string", "format": "uuid", "description": "The `id` field from the GET response" },
+                  "requirements_document_id": { "type": "string", "format": "uuid" },
+                  "content_markdown": { "type": "string" },
+                  "content_prosemirror": { "type": "string", "description": "ProseMirror JSON as a JSON-encoded STRING" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Document saved" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "description": "Version conflict" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/search": {
+      "get": {
+        "operationId": "searchRequirements",
+        "summary": "Search requirement documents by content",
+        "tags": ["Requirements"],
+        "x-confidence": "unknown",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "pattern", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "document_type", "in": "query", "required": false, "schema": { "type": "string", "enum": ["feature", "overview"] } },
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/page_size" }
+        ],
+        "responses": {
+          "200": { "description": "Search results", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/feature-node/create": {
+      "post": {
+        "operationId": "createFeature",
+        "summary": "Create a feature requirement node",
+        "description": "Creates both a requirement document and a linked Foundry blueprint.",
+        "tags": ["Requirements"],
+        "x-confidence": "verified",
+        "x-client-method": "create_feature",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "parent_id": { "type": ["string", "null"], "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Feature created",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string", "format": "uuid" }, "requirements_document_id": { "type": "string", "format": "uuid" } } } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/feature-node/{node_id}/rename": {
+      "patch": {
+        "operationId": "renameFeature",
+        "summary": "Rename a feature node",
+        "description": "Cascades to linked requirement document and blueprint titles.",
+        "tags": ["Requirements"],
+        "x-confidence": "verified",
+        "x-client-method": "rename_feature",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "node_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string" } } } } } },
+        "responses": {
+          "200": { "description": "Feature renamed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/refinery/versions": {
+      "get": {
+        "operationId": "getRefineryVersions",
+        "summary": "Get refinery versions",
+        "tags": ["Requirements"],
+        "x-confidence": "verified",
+        "parameters": [ { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } } ],
+        "responses": {
+          "200": { "description": "Version information", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/list/grouped": {
+      "get": {
+        "operationId": "listWorkOrdersGrouped",
+        "summary": "List work orders grouped by attribute",
+        "description": "The primary endpoint for listing work orders. Returns items grouped by phase (or other attributes). The MCP `list_work_orders` tool flattens this grouped response. Note: there is NO flat GET list endpoint — `GET /planner/{pid}/work-orders/` returns 405 (POST only).",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["table"], "default": "table" }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Attribute to group results by",
+            "schema": { "type": "string", "enum": ["phase"], "default": "phase" }
+          },
+          {
+            "name": "loadingMode",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["exhaust"], "default": "exhaust" }
+          },
+          {
+            "name": "groupLimit",
+            "in": "query",
+            "required": false,
+            "description": "Max items per group",
+            "schema": { "type": "integer", "default": 50 }
+          },
+          {
+            "name": "globalOffset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "default": 0 }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter by work order status",
+            "schema": { "$ref": "#/components/schemas/WorkOrderStatus" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Grouped work order list",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderGroupedResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/phases/configuration": {
+      "get": {
+        "operationId": "getPhaseConfiguration",
+        "summary": "Get phase configuration for a project",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "responses": {
+          "200": {
+            "description": "Array of phase configurations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PhaseConfiguration" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/attribute-options/assignees": {
+      "get": {
+        "operationId": "getAssigneeOptions",
+        "summary": "Get available assignee options for work order filters",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer", "default": 0 } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "default": 25 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated assignee options",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AttributeOptionsResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/attribute-options/phases": {
+      "get": {
+        "operationId": "getPhaseOptions",
+        "summary": "Get available phase options for work order filters",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer", "default": 0 } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "default": 25 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Phase options with date ranges",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AttributeOptionsResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/mcp/connection/status": {
+      "get": {
+        "operationId": "getMcpConnectionStatus",
+        "summary": "Check MCP connection status for work orders",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "responses": {
+          "200": {
+            "description": "MCP connection status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "api_key_exists": { "type": "boolean" },
+                    "key_id": { "type": "string", "format": "uuid" },
+                    "key_name": { "type": "string" },
+                    "updated_at": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/{work_order_id}": {
+      "get": {
+        "operationId": "getWorkOrder",
+        "summary": "Read a single work order by UUID",
+        "description": "Returns full work order details including description, implementation plan, phase, assignee, and linked blueprint/requirements. Verified: returns 422 when a non-UUID is passed as work_order_id, confirming the route exists.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 curl verification — 200 OK with full response",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full work order details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderFull" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "description": "Invalid UUID format for work_order_id" }
+        }
+      },
+      "put": {
+        "operationId": "updateWorkOrder",
+        "summary": "Update a work order",
+        "description": "Supports partial update — only changed fields needed. Send `description` and `description_prosemirror` together when updating description. Note (v0.31.0): blueprint_id in the request body may still create a context link for backward compatibility, but the canonical write path for context links is TBD.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-client-method": "create_work_order",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string" },
+                  "description": { "type": "string" },
+                  "description_prosemirror": { "$ref": "#/components/schemas/ProseMirrorDocument" },
+                  "status": { "$ref": "#/components/schemas/WorkOrderStatus" },
+                  "type": { "$ref": "#/components/schemas/WorkOrderType" },
+                  "phase_number": { "type": ["integer", "null"] },
+                  "blueprint_id": { "type": ["string", "null"], "format": "uuid" },
+                  "assignee_name_or_email": { "type": ["string", "null"] },
+                  "parent_id": { "type": ["string", "null"], "format": "uuid" },
+                  "implementation_plan": { "type": "object", "properties": { "files": { "type": "array", "items": { "type": "object" } } } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Work order updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders": {
+      "post": {
+        "operationId": "createWorkOrder",
+        "summary": "Create a new work order",
+        "description": "Note: `POST /planner/{pid}/work-orders/` (with trailing slash) is the only method accepted on this path. GET returns 405.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-client-method": "create_work_order",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "description", "description_prosemirror", "project_id", "status"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "description": { "type": "string" },
+                  "description_prosemirror": { "$ref": "#/components/schemas/ProseMirrorDocument" },
+                  "project_id": { "type": "string", "format": "uuid" },
+                  "status": { "$ref": "#/components/schemas/WorkOrderStatus" },
+                  "implementation_plan": { "type": "object", "properties": { "files": { "type": "array", "items": { "type": "object" } } } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Work order created",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string", "format": "uuid" }, "work_order_number": { "type": "integer" } } } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/{work_order_id}/assign": {
+      "put": {
+        "operationId": "assignWorkOrder",
+        "summary": "Assign a work order",
+        "tags": ["Work Orders"],
+        "x-confidence": "high",
+        "x-client-method": "assign_work_order",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" },
+          { "name": "assignee_user_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Work order assigned" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/{work_order_id}/unassign": {
+      "put": {
+        "operationId": "unassignWorkOrder",
+        "summary": "Unassign a work order",
+        "tags": ["Work Orders"],
+        "x-confidence": "high",
+        "x-client-method": "unassign_work_order",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "responses": {
+          "200": { "description": "Work order unassigned" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/{work_order_id}/status": {
+      "put": {
+        "operationId": "updateWorkOrderStatus",
+        "summary": "Update work order status",
+        "tags": ["Work Orders"],
+        "x-confidence": "high",
+        "x-client-method": "update_work_order_status",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "required": ["status"], "properties": { "status": { "$ref": "#/components/schemas/WorkOrderStatus" } } }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Work order status updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/{work_order_id}/phase": {
+      "put": {
+        "operationId": "updateWorkOrderPhase",
+        "summary": "Update work order phase",
+        "tags": ["Work Orders"],
+        "x-confidence": "high",
+        "x-client-method": "update_work_order_phase",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["phase"],
+                "properties": {
+                  "phase": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Work order phase updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/{work_order_id}/sequence": {
+      "put": {
+        "operationId": "updateWorkOrderSequence",
+        "summary": "Update work order sequence",
+        "tags": ["Work Orders"],
+        "x-confidence": "high",
+        "x-client-method": "update_work_order_sequence",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["phase_id", "sequence_number"],
+                "properties": {
+                  "phase_id": { "type": "string", "format": "uuid", "nullable": true },
+                  "sequence_number": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Work order sequence updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/bulk/status": {
+      "post": {
+        "operationId": "bulkUpdateWorkOrderStatus",
+        "summary": "Bulk update work order status",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-03 Playwright JS bundle scan",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["work_order_ids", "status"],
+                "properties": {
+                  "work_order_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                  "status": { "$ref": "#/components/schemas/WorkOrderStatus" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bulk status update result",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkOrderBulkOperationResponse" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/bulk/assign": {
+      "post": {
+        "operationId": "bulkAssignWorkOrders",
+        "summary": "Bulk assign work orders",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-03 Playwright JS bundle scan",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["work_order_ids"],
+                "properties": {
+                  "work_order_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                  "assignee_user_id": { "type": "string", "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bulk assignment result",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkOrderBulkOperationResponse" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/bulk/phase": {
+      "post": {
+        "operationId": "bulkUpdateWorkOrderPhase",
+        "summary": "Bulk update work order phase",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-03 Playwright JS bundle scan",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["work_order_ids"],
+                "properties": {
+                  "work_order_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                  "phase_id": { "type": "string", "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bulk phase update result",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkOrderBulkOperationResponse" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/work-orders/bulk/delete": {
+      "post": {
+        "operationId": "bulkDeleteWorkOrders",
+        "summary": "Bulk delete work orders",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-03 Playwright JS bundle scan",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["work_order_ids"],
+                "properties": {
+                  "work_order_ids": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "uuid" }
+                  },
+                  "request_id": { "type": "string" },
+                  "actor": { "$ref": "#/components/schemas/WorkOrderActor" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bulk delete result",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkOrderBulkOperationResponse" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/{work_order_id}/detail": {
+      "get": {
+        "operationId": "getWorkOrderDetail",
+        "summary": "Read full work order detail (v2)",
+        "description": "Returns the canonical work order detail including linked_contexts, relationships, and linked_pull_requests. As of v0.31.0, this is the only endpoint that returns context links; the planner GET endpoint returns blueprint_id: null.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-01 Playwright capture — confirmed linked_contexts, relationships, linked_pull_requests",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full work order detail with context links",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderDetail" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/{work_order_id}/delete-preflight": {
+      "post": {
+        "operationId": "deleteWorkOrderPreflight",
+        "summary": "Prepare work order deletion",
+        "description": "Delete preflight returns a one-time confirmation token for execute-stage deletion.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WorkOrderDeletePreflightRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Deletion preflight request accepted" },
+          "200": {
+            "description": "Deletion preflight result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderDeletePreflightResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/{work_order_id}/delete-execute": {
+      "post": {
+        "operationId": "deleteWorkOrderExecute",
+        "summary": "Execute work order deletion",
+        "description": "Requires a valid confirmation token from preflight.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WorkOrderDeleteExecuteRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Deletion execute request accepted" },
+          "200": {
+            "description": "Deletion execute result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderLifecycleResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/{work_order_id}/restore": {
+      "post": {
+        "operationId": "restoreWorkOrder",
+        "summary": "Restore deleted work order",
+        "description": "Restores a deleted work order; request requires actor details.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WorkOrderLifecycleRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Restore request accepted" },
+          "200": {
+            "description": "Restore result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderLifecycleResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/common/artifacts": {
+      "get": {
+        "operationId": "listArtifacts",
+        "summary": "List artifacts",
+        "tags": ["Artifacts"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 curl verification — 200 OK",
+        "parameters": [
+          { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "name", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/page_size" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated artifact list",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ArtifactListResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "registerArtifact",
+        "summary": "Register artifact metadata and get presigned upload URL",
+        "description": "Step 1 of two-step upload. Step 2: PUT raw bytes to the presigned URL. Max 50 MB.",
+        "tags": ["Artifacts"],
+        "x-confidence": "verified",
+        "x-client-method": "upload_artifact",
+        "parameters": [ { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "artifact_type", "file_type", "size", "api_base_url"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "artifact_type": { "type": "string", "enum": ["file", "folder"] },
+                  "file_type": { "type": ["string", "null"] },
+                  "size": { "type": "integer" },
+                  "parent_folder_id": { "type": ["string", "null"], "format": "uuid" },
+                  "api_base_url": { "type": "string", "default": "https://api.factory.8090.dev" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Artifact registered with presigned URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "artifact": { "$ref": "#/components/schemas/Artifact" },
+                    "presigned_url": { "type": "string", "format": "uri" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/artifacts/{artifact_id}/name": {
+      "patch": {
+        "operationId": "renameArtifact",
+        "summary": "Rename an artifact",
+        "tags": ["Artifacts"],
+        "x-confidence": "verified",
+        "x-client-method": "rename_artifact",
+        "parameters": [ { "$ref": "#/components/parameters/artifact_id" } ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } } } } },
+        "responses": {
+          "200": { "description": "Artifact renamed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/common/artifacts/{artifact_id}": {
+      "get": {
+        "operationId": "getArtifact",
+        "summary": "Get artifact metadata",
+        "description": "Returns artifact metadata (same shape as list items). The `text_content` field is null unless async agent processing has completed (`supported_by_agent: true`). Use the `/download` endpoint for actual file content.",
+        "tags": ["Artifacts"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 curl verification — 200 OK",
+        "parameters": [ { "$ref": "#/components/parameters/artifact_id" } ],
+        "responses": {
+          "200": { "description": "Artifact metadata", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Artifact" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteArtifact",
+        "summary": "Delete an artifact (irreversible)",
+        "tags": ["Artifacts"],
+        "x-confidence": "verified",
+        "x-client-exclusion": "Intentionally excluded from REST client — agents must not delete artifacts",
+        "parameters": [ { "$ref": "#/components/parameters/artifact_id" } ],
+        "responses": {
+          "200": { "description": "Artifact deleted" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/common/artifacts/{artifact_id}/download": {
+      "get": {
+        "operationId": "downloadArtifact",
+        "summary": "Download artifact file content via presigned S3 URL",
+        "description": "Returns a 307 redirect to a presigned S3 read URL. Follow the redirect to get raw file bytes. The presigned URL uses AWS STS temporary credentials and expires after a short window. The MCP `read_artifact` line-range slicing must be done client-side after downloading the full content.",
+        "tags": ["Artifacts"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 curl verification — 307 redirect to S3 presigned URL confirmed, content readable",
+        "parameters": [ { "$ref": "#/components/parameters/artifact_id" } ],
+        "responses": {
+          "200": {
+            "description": "Raw file content (when following the 307 redirect)",
+            "content": {
+              "application/octet-stream": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "307": {
+            "description": "Redirect to presigned S3 read URL. Follow the Location header.",
+            "headers": {
+              "Location": {
+                "description": "Presigned S3 URL for reading the artifact content",
+                "schema": { "type": "string", "format": "uri" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/common/artifacts/search": {
+      "get": {
+        "operationId": "searchArtifacts",
+        "summary": "Search artifacts by content",
+        "tags": ["Artifacts"],
+        "x-confidence": "unknown",
+        "parameters": [
+          { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "pattern", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/page_size" }
+        ],
+        "responses": {
+          "200": { "description": "Search results", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/projects/{project_id}": {
+      "get": {
+        "operationId": "getProject",
+        "summary": "Fetch project metadata",
+        "tags": ["Projects"],
+        "x-confidence": "verified",
+        "x-client-method": "get_project",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "responses": {
+          "200": { "description": "Project metadata", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/common/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List projects",
+        "tags": ["Projects"],
+        "x-confidence": "verified",
+        "responses": {
+          "200": { "description": "List of projects", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/external-api-keys": {
+      "get": {
+        "operationId": "listApiKeys",
+        "summary": "List external API keys",
+        "tags": ["API Keys"],
+        "x-confidence": "verified",
+        "x-client-method": "list_api_keys",
+        "parameters": [ { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } } ],
+        "responses": {
+          "200": { "description": "API keys", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "createApiKey",
+        "summary": "Create an external API key",
+        "description": "The `key` field is returned unmasked ONLY in this response.",
+        "tags": ["API Keys"],
+        "x-confidence": "verified",
+        "x-client-method": "create_api_key",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name", "project_id"], "properties": { "name": { "type": "string" }, "project_id": { "type": "string", "format": "uuid" } } } } } },
+        "responses": {
+          "200": { "description": "API key created (key unmasked)", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/external-api-keys/{key_id}": {
+      "delete": {
+        "operationId": "deleteApiKey",
+        "summary": "Delete an external API key",
+        "tags": ["API Keys"],
+        "x-confidence": "verified",
+        "x-client-method": "delete_api_key",
+        "parameters": [
+          { "name": "key_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "API key deleted" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/initialize-user": {
+      "post": {
+        "operationId": "initializeUser",
+        "summary": "Initialize user session and get user profile",
+        "description": "Called on every page load. Returns full user profile, organization info, role, and billing status. This is the REST equivalent of MCP `whoami`.",
+        "tags": ["User"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 curl verification — 200 OK with full user profile",
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": {
+          "200": {
+            "description": "User session initialized with profile info",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InitializeUserResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/agents/foundry-agent/chat": {
+      "post": {
+        "operationId": "chatWithFoundryAgent",
+        "summary": "Chat with the Foundry AI agent (SSE streaming)",
+        "description": "Multi-turn conversation with the Foundry AI agent. Returns Server-Sent Events (SSE) stream. The agent can internally call the blueprint PATCH endpoint to apply edits. Requires `X-Sofa-Active-Org-Id` header.",
+        "tags": ["Agent"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture — full request body + SSE response confirmed",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FoundryAgentChatRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SSE stream of agent responses",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-Sent Events stream. Event format needs further investigation."
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/agents/edit-suggestions/events": {
+      "post": {
+        "operationId": "recordEditSuggestionEvent",
+        "summary": "Record accept/reject event for agent-suggested edits",
+        "tags": ["Agent"],
+        "x-confidence": "verified",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": {
+          "204": { "description": "Event recorded" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/conversations": {
+      "get": {
+        "operationId": "listConversations",
+        "summary": "List agent conversations",
+        "tags": ["Agent"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "agent_id", "in": "query", "required": false, "description": "Filter by agent type (e.g., foundry_agent)", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/page_size" }
+        ],
+        "responses": {
+          "200": { "description": "Conversations list", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/conversations/{conversation_id}": {
+      "get": {
+        "operationId": "getConversation",
+        "summary": "Get a conversation by ID",
+        "tags": ["Agent"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "conversation_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Conversation with messages", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/foundry/agent/alerts": {
+      "post": {
+        "operationId": "getFoundryAgentAlerts",
+        "summary": "Get pending Foundry agent alerts",
+        "tags": ["Agent"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture — full request body captured",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AgentAlertsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Pending alerts", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/agents/work-orders-agent/alerts": {
+      "post": {
+        "operationId": "getWorkOrdersAgentAlerts",
+        "summary": "Get pending Work Orders agent alerts",
+        "tags": ["Agent"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": {
+          "200": { "description": "Pending alerts", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/custom-skills": {
+      "get": {
+        "operationId": "getCustomSkills",
+        "summary": "List custom skills for a module",
+        "tags": ["Agent"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-21 Playwright capture",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "module", "in": "query", "required": true, "description": "Module name (foundry, requirements)", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Custom skills list", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "summary": "List notifications for the current user",
+        "description": "Not project-scoped — returns notifications across all projects. Supports filtering by type and read status.",
+        "tags": ["Notifications"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-25 v0.30.0 JS bundle analysis",
+        "x-client-method": "list_notifications",
+        "parameters": [
+          { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer", "default": 0 } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "default": 25 } },
+          { "name": "type", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/NotificationType" } },
+          { "name": "isRead", "in": "query", "required": false, "schema": { "type": "boolean" } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated notification list", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/common/notifications/read-status": {
+      "post": {
+        "operationId": "updateNotificationReadStatus",
+        "summary": "Mark notifications as read or unread",
+        "description": "Batch update read status for one or more notifications.",
+        "tags": ["Notifications"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-25 v0.30.0 JS bundle analysis",
+        "x-client-method": "mark_notifications_read / mark_notifications_unread",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["notification_ids", "is_read"],
+                "properties": {
+                  "notification_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                  "is_read": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Read status updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/{work_order_id}/github-linkage/prs": {
+      "get": {
+        "operationId": "listLinkedPullRequests",
+        "summary": "List pull requests linked to a work order",
+        "description": "Requires a connected GitHub repo on the 8090 project.",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-25 v0.30.0 JS bundle analysis",
+        "x-client-method": "list_linked_pull_requests",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "responses": {
+          "200": { "description": "Linked pull requests", "content": { "application/json": { "schema": { "type": "array", "items": { "type": "object" } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/{work_order_id}/github-linkage/pr": {
+      "post": {
+        "operationId": "linkPullRequest",
+        "summary": "Link a GitHub pull request to a work order",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-25 v0.30.0 JS bundle analysis",
+        "x-client-method": "link_pull_request",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["pr_number", "repo_full_name"],
+                "properties": {
+                  "pr_number": { "type": "integer" },
+                  "repo_full_name": { "type": "string", "description": "GitHub repo in owner/repo format" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Pull request linked" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "operationId": "unlinkPullRequest",
+        "summary": "Unlink a GitHub pull request from a work order",
+        "description": "Uses DELETE with a JSON body (unusual but confirmed via JS bundle analysis).",
+        "tags": ["Work Orders"],
+        "x-confidence": "verified",
+        "x-discovered": "2026-03-25 v0.30.0 JS bundle analysis",
+        "x-client-method": "unlink_pull_request",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/work_order_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["pr_number", "repo_full_name"],
+                "properties": {
+                  "pr_number": { "type": "integer" },
+                  "repo_full_name": { "type": "string", "description": "GitHub repo in owner/repo format" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Pull request unlinked" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/integration/validator/feedback": {
+      "post": {
+        "operationId": "submitFeedback",
+        "summary": "Submit feedback to the Validator module",
+        "description": "Uses X-App-Key auth (NOT Cognito Bearer).",
+        "tags": ["Validator"],
+        "x-confidence": "verified",
+        "x-client-method": "submit_feedback",
+        "security": [ { "AppKeyAuth": [] } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["description"],
+                "properties": {
+                  "description": { "type": "string" },
+                  "feedback_type": { "type": "string", "enum": ["bug", "feature_request", "performance", "other"], "default": "bug" },
+                  "priority": { "type": "string", "enum": ["low", "medium", "high"], "default": "medium" },
+                  "user_email": { "type": ["string", "null"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Feedback submitted", "content": { "application/json": { "schema": { "type": "object", "properties": { "feedback_id": { "type": "string", "format": "uuid" } } } } } },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/validator/actions": {
+      "get": {
+        "operationId": "listValidatorActions",
+        "summary": "List validator actions",
+        "description": "Returns action events available to the current user/project.",
+        "tags": ["Validator"],
+        "x-confidence": "high",
+        "x-client-method": "list_validator_actions",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "parameters": [
+          { "name": "project_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "sort_by", "in": "query", "required": false, "schema": { "type": "string", "enum": ["timestamp", "identifier"], "default": "timestamp" } },
+          { "name": "sort_direction", "in": "query", "required": false, "schema": { "type": "string", "enum": ["asc", "desc"], "default": "desc" } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "default": 20 } },
+          { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validator action list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "actions": { "type": "array", "items": { "$ref": "#/components/schemas/ValidatorAction" } },
+                    "total_count": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/validator/configuration/{project_id}": {
+      "get": {
+        "operationId": "getValidatorConfiguration",
+        "summary": "Get validator configuration for project",
+        "description": "Reads runtime validator configuration object.",
+        "tags": ["Validator"],
+        "x-confidence": "high",
+        "x-client-method": "get_validator_configuration",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validator configuration",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ValidatorConfiguration" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/validator/{project_id}/feedback/generate": {
+      "post": {
+        "operationId": "generateValidatorFeedback",
+        "summary": "Generate validator feedback tasks",
+        "description": "Triggers asynchronous generation; errors may be wrapped in 500 while path may still queue work.",
+        "tags": ["Validator"],
+        "x-confidence": "high",
+        "x-client-method": "generate_feedback_tasks",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "responses": {
+          "200": { "description": "Generation triggered" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/configuration": {
+      "get": {
+        "operationId": "getRefineryConfiguration",
+        "summary": "Read Refinery configuration",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "get_refinery_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Refinery configuration",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RefineryConfiguration" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateRefineryConfiguration",
+        "summary": "Update Refinery configuration (partial update)",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "save_refinery_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RefineryConfigurationUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Configuration updated" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/configuration/reset": {
+      "post": {
+        "operationId": "resetRefineryConfiguration",
+        "summary": "Reset Refinery configuration to platform defaults",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "reset_refinery_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": { "description": "Configuration reset to defaults" }
+        }
+      }
+    },
+    "/foundry/projects/{project_id}/template": {
+      "get": {
+        "operationId": "getFoundryTemplate",
+        "summary": "Read Foundry blueprint template configuration",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "get_foundry_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Foundry template configuration",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FoundryTemplateResponse" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateFoundryTemplate",
+        "summary": "Update Foundry blueprint template configuration",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "save_foundry_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["template"],
+                "properties": {
+                  "template": { "$ref": "#/components/schemas/FoundryTemplate" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Template updated" }
+        }
+      }
+    },
+    "/planner/{project_id}/extraction-config": {
+      "get": {
+        "operationId": "getPlannerExtractionConfig",
+        "summary": "Read Planner extraction configuration",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "get_planner_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Planner extraction configuration",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlannerExtractionConfig" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePlannerExtractionConfig",
+        "summary": "Update Planner extraction configuration",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "save_planner_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PlannerExtractionConfigUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Configuration updated" }
+        }
+      }
+    },
+    "/planner/{project_id}/extraction-config/reset": {
+      "post": {
+        "operationId": "resetPlannerExtractionConfig",
+        "summary": "Reset Planner extraction config to platform defaults",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "reset_planner_settings",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": { "description": "Configuration reset to defaults" }
+        }
+      }
+    },
+    "/planner/extraction-templates": {
+      "get": {
+        "operationId": "listExtractionTemplates",
+        "summary": "List available global extraction templates for Planner",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "list_extraction_templates",
+        "responses": {
+          "200": {
+            "description": "List of extraction templates",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ExtractionTemplateListResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/project/{project_id}/custom-skills": {
+      "get": {
+        "operationId": "listCustomSkills",
+        "summary": "List custom skills for a module",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "get_custom_skills",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "module", "in": "query", "required": true, "schema": { "type": "string", "enum": ["refinery", "foundry", "planner"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of custom skills",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "skills": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCustomSkill",
+        "summary": "Create a custom skill",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "create_custom_skill",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "201": { "description": "Custom skill created" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/custom-skills/{skill_id}": {
+      "put": {
+        "operationId": "updateCustomSkill",
+        "summary": "Update a custom skill",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "update_custom_skill",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "skill_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": { "description": "Custom skill updated" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCustomSkill",
+        "summary": "Delete a custom skill",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "delete_custom_skill",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "skill_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "204": { "description": "Custom skill deleted" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/agent-hooks": {
+      "get": {
+        "operationId": "listAgentHooks",
+        "summary": "List agent hooks and their status",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "list_agent_hooks",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of agent hooks",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AgentHookListResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/project/{project_id}/agent-hooks/{hook_id}/enabled": {
+      "patch": {
+        "operationId": "toggleAgentHook",
+        "summary": "Enable or disable an agent hook",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "toggle_agent_hook",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "hook_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["enabled"],
+                "properties": {
+                  "enabled": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Hook toggle updated" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/agent-hooks/{hook_id}/run": {
+      "post": {
+        "operationId": "runAgentHook",
+        "summary": "Manually trigger an agent hook",
+        "tags": ["Settings"],
+        "x-confidence": "verified",
+        "x-client-method": "run_agent_hook",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "hook_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": { "description": "Hook triggered" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/create": {
+      "post": {
+        "operationId": "createWorkOrderViaOperations",
+        "summary": "Create a work order via operation envelope",
+        "description": "The runtime write path for work-order creation uses this endpoint. Requests are encoded as an operation envelope with `request_id`, `actor`, and `operations`.",
+        "tags": ["Work Orders"],
+        "x-confidence": "high",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "x-client-method": "create_work_order_v2",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WorkOrderOperationsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Work order operation result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderOperationsResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/update": {
+      "post": {
+        "operationId": "updateWorkOrderViaOperations",
+        "summary": "Update work orders via operation envelope",
+        "description": "Generic write path for complex work-order mutations (status/type/assignee/context links). UI uses this path for table/detail inline updates.",
+        "tags": ["Work Orders"],
+        "x-confidence": "high",
+        "x-discovered": "2026-04-03 Playwright analysis",
+        "x-client-method": "update_work_orders",
+        "parameters": [ { "$ref": "#/components/parameters/project_id" } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WorkOrderOperationsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Work order operation result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkOrderOperationsResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/labels": {
+      "get": {
+        "operationId": "listLabels",
+        "summary": "List work order labels",
+        "tags": ["Planner"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of labels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Label" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "createLabel",
+        "summary": "Create a work order label",
+        "tags": ["Planner"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "color"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "color": {
+                    "type": "string",
+                    "enum": ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created label",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Label" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/work-orders/labels/{label_id}": {
+      "delete": {
+        "operationId": "deleteLabel",
+        "summary": "Delete a work order label",
+        "tags": ["Planner"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "name": "label_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Label deleted" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/blueprints/document/{blueprint_id}/versions": {
+      "get": {
+        "operationId": "listBlueprintVersions",
+        "summary": "List blueprint document versions",
+        "tags": ["Foundry"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/blueprint_id" }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Blueprint version list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "versions": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/DocumentVersion" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/blueprints/document/{blueprint_id}/versions/{version_number}": {
+      "patch": {
+        "operationId": "renameBlueprintVersion",
+        "summary": "Rename a blueprint version",
+        "tags": ["Foundry"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/blueprint_id" },
+          { "name": "version_number", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["version_name"],
+                "properties": {
+                  "version_name": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Version renamed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/document/{document_id}/versions": {
+      "get": {
+        "operationId": "listRequirementVersions",
+        "summary": "List requirement document versions",
+        "tags": ["Refinery"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/document_id" }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Requirement version list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "versions": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/DocumentVersion" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v2/project/{project_id}/requirements/document/{document_id}/versions/{version_number}": {
+      "patch": {
+        "operationId": "renameRequirementVersion",
+        "summary": "Rename a requirement version",
+        "tags": ["Refinery"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" },
+          { "$ref": "#/components/parameters/document_id" },
+          { "name": "version_number", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["version_name"],
+                "properties": {
+                  "version_name": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Version renamed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/planner/{project_id}/phases": {
+      "get": {
+        "operationId": "listPhases",
+        "summary": "List project phases",
+        "tags": ["Planner"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of phases",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Phase" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "createPhase",
+        "summary": "Create a project phase",
+        "tags": ["Planner"],
+        "x-confidence": "verified",
+        "parameters": [
+          { "$ref": "#/components/parameters/project_id" }
+        ],
+        "security": [{ "CognitoBearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "start_date": { "type": "string", "format": "date" },
+                  "end_date": { "type": "string", "format": "date" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created phase",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Phase" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/UnprocessableEntity" }
+        }
+      }
+    },
+    "/foundry-old/templates": {
+      "get": {
+        "operationId": "listBlueprintTemplates",
+        "summary": "List blueprint templates",
+        "tags": ["Foundry"],
+        "x-confidence": "verified",
+        "security": [{ "CognitoBearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of blueprint templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/BlueprintTemplate" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    }
+  },
+  "x-websocket-endpoints": {
+    "/ws/project/{project_id}/{doc_type_segment}/{document_id}": {
+      "summary": "Yjs collaborative editing WebSocket",
+      "description": "TipTap/Yjs CRDT collaborative editing layer. After a REST save, connect here to sync the Yjs state.\n\nSync-Delete-Insert Algorithm: The server drops combined delete+insert updates. Send as TWO separate messages: (1) delete all content, (2) insert new content.",
+      "url": "wss://api.factory.8090.dev/ws/project/{project_id}/{doc_type_segment}/{document_id}",
+      "x-confidence": "verified",
+      "parameters": {
+        "project_id": { "type": "string", "format": "uuid" },
+        "doc_type_segment": { "type": "string", "enum": ["requirements_document", "foundry_document"] },
+        "document_id": { "type": "string", "format": "uuid" },
+        "organization_id": { "in": "query", "type": "string", "format": "uuid" }
+      },
+      "authentication": {
+        "method": "sub-protocol",
+        "header": "Sec-WebSocket-Protocol",
+        "value_format": "sofa-ws-protocol, base64.websocket.bearer.{base64_encoded_cognito_jwt}",
+        "server_response_protocol": "sofa-ws-protocol"
+      },
+      "yjs_schema": {
+        "shared_types": [
+          { "name": "default", "yjs_type": "YXmlFragment", "purpose": "TipTap document content" },
+          { "name": "metadata", "yjs_type": "YMap", "purpose": "Document metadata" }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "CognitoBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "AWS Cognito accessToken. Obtain via USER_PASSWORD_AUTH or REFRESH_TOKEN_AUTH. 1 hour lifetime."
+      },
+      "AppKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-App-Key",
+        "description": "Integration app key for Validator module only."
+      }
+    },
+    "parameters": {
+      "project_id": { "name": "project_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "blueprint_id": { "name": "blueprint_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "work_order_id": { "name": "work_order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "artifact_id": { "name": "artifact_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "document_id": { "name": "document_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Blueprint or requirement document UUID" },
+      "thread_id": { "name": "thread_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "message_id": { "name": "message_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "comment_id": { "name": "comment_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "page": { "name": "page", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+      "page_size": { "name": "page_size", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10 } }
+    },
+    "schemas": {
+      "ProseMirrorDocument": {
+        "type": "object",
+        "description": "TipTap/ProseMirror document. For blueprints/work orders: JSON object. For requirements: must be JSON-encoded STRING.",
+        "required": ["type", "content"],
+        "properties": {
+          "type": { "type": "string", "const": "doc" },
+          "content": { "type": "array", "items": { "$ref": "#/components/schemas/ProseMirrorNode" } }
+        }
+      },
+      "ProseMirrorNode": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "type": "string" },
+          "content": { "type": "array", "items": { "$ref": "#/components/schemas/ProseMirrorNode" } },
+          "text": { "type": "string" },
+          "attrs": { "type": "object" },
+          "marks": { "type": "array", "items": { "type": "object", "properties": { "type": { "type": "string" }, "attrs": { "type": "object" } } } }
+        }
+      },
+      "BlueprintDocument": {
+        "type": "object",
+        "description": "v0.31.0+ shape: GET responses use content_markdown / content_prosemirror, mirroring RequirementDocument.",
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "description": "This is the version_id for saves" },
+          "blueprint_document_id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "content_markdown": { "type": "string" },
+          "content_prosemirror": { "type": "string", "description": "Serialized ProseMirror JSON (json.dumps(dict))" }
+        }
+      },
+      "RequirementDocument": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "description": "This is the version_id for saves" },
+          "requirements_document_id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "content_markdown": { "type": "string" },
+          "content_prosemirror": { "type": "string" },
+          "document_type": { "type": "string", "enum": ["OVERVIEW", "FEATURE"] }
+        }
+      },
+      "WorkOrderListItem": {
+        "type": "object",
+        "description": "Work order summary as returned in the grouped list endpoint. Verified from live API response.",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "work_order_number": { "type": "integer" },
+          "title": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/WorkOrderStatus" },
+          "type": { "$ref": "#/components/schemas/WorkOrderType" },
+          "phase_id": { "type": "string", "format": "uuid" },
+          "phase_number": { "type": "integer" },
+          "feature_id": { "type": "string", "format": "uuid" },
+          "assignee_id": { "type": "string", "format": "uuid" },
+          "assignee_display_name": { "type": "string" },
+          "blocked_by_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+          "parent_id": { "type": ["string", "null"], "format": "uuid" },
+          "is_deleted": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "contexts": {
+            "type": "array",
+            "description": "Multi-link context array (v0.31.0+). Same shape as WorkOrderDetail.linked_contexts but named 'contexts' on this endpoint.",
+            "items": { "$ref": "#/components/schemas/ContextLink" }
+          },
+          "blueprint_id": { "type": ["string", "null"], "format": "uuid", "deprecated": true, "description": "Deprecated as of v0.31.0. Use contexts array instead." },
+          "requirements_id": { "type": ["string", "null"], "format": "uuid" },
+          "phase_start_date": { "type": "string", "format": "date" },
+          "phase_end_date": { "type": "string", "format": "date" }
+        }
+      },
+      "WorkOrderGroup": {
+        "type": "object",
+        "properties": {
+          "group_key": { "type": "string", "description": "e.g. phase:uuid or phase:none" },
+          "group_label": { "type": "string", "description": "e.g. Phase 1, No Phase" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/WorkOrderListItem" } },
+          "offset": { "type": "integer" },
+          "total_count": { "type": "integer" },
+          "has_more": { "type": "boolean" }
+        }
+      },
+      "WorkOrderGroupedResponse": {
+        "type": "object",
+        "description": "Verified response schema from GET /v2/project/{pid}/work-orders/list/grouped",
+        "properties": {
+          "groups": { "type": "array", "items": { "$ref": "#/components/schemas/WorkOrderGroup" } },
+          "total_count": { "type": "integer" },
+          "group_by": { "type": "string" },
+          "loading_mode": { "type": "string" },
+          "global_offset": { "type": "integer" }
+        }
+      },
+      "ContextLink": {
+        "type": "object",
+        "description": "A linked context entity on a work order (v0.31.0+). Replaces the legacy scalar blueprint_id.",
+        "x-discovered": "2026-04-01 Playwright capture",
+        "properties": {
+          "context_type": { "type": "string", "enum": ["blueprint", "feature", "artifact", "requirements"] },
+          "context_entity_id": { "type": "string", "format": "uuid" },
+          "context_entity_title": { "type": "string" },
+          "artifact_type": { "type": ["string", "null"] },
+          "file_type": { "type": ["string", "null"] }
+        }
+      },
+      "WorkOrderRelationships": {
+        "type": "object",
+        "description": "Parent/child and dependency relationships on a work order (v0.31.0+).",
+        "x-discovered": "2026-04-01 Playwright capture",
+        "properties": {
+          "parent": { "type": ["object", "null"] },
+          "children": { "type": "array", "items": { "type": "object" } },
+          "blocked_by": { "type": "array", "items": { "type": "object" } },
+          "blocking": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "WorkOrderDetail": {
+        "type": "object",
+        "description": "Full work order detail from GET /v2/project/{pid}/work-orders/{woid}/detail. This is the canonical endpoint for context links as of v0.31.0. Verified 2026-04-01 via Playwright.",
+        "x-discovered": "2026-04-01 Playwright capture",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "work_order_number": { "type": "integer" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "description_prosemirror": { "type": ["object", "null"] },
+          "status": { "$ref": "#/components/schemas/WorkOrderStatus" },
+          "type": { "$ref": "#/components/schemas/WorkOrderType" },
+          "project_id": { "type": "string", "format": "uuid" },
+          "graph_node_id": { "type": "string", "format": "uuid" },
+          "sequence_number": { "type": ["integer", "null"] },
+          "phase_id": { "type": ["string", "null"], "format": "uuid" },
+          "implementation_plan": { "type": ["object", "null"] },
+          "reusability_samples": { "type": ["object", "null"] },
+          "assignee_user_id": { "type": ["string", "null"], "format": "uuid" },
+          "assignee_name": { "type": "string" },
+          "assignee_email": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "latest_description_version_id": { "type": ["string", "null"], "format": "uuid" },
+          "latest_description_version_number": { "type": ["integer", "null"] },
+          "phase": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "number": { "type": "integer" },
+              "project_id": { "type": "string", "format": "uuid" },
+              "start_date": { "type": "string", "format": "date" },
+              "end_date": { "type": "string", "format": "date" },
+              "created_at": { "type": "string", "format": "date-time" },
+              "updated_at": { "type": "string", "format": "date-time" }
+            }
+          },
+          "linked_contexts": {
+            "type": "array",
+            "description": "Multi-link context array — replaces legacy blueprint_id (v0.31.0+)",
+            "items": { "$ref": "#/components/schemas/ContextLink" }
+          },
+          "relationships": { "$ref": "#/components/schemas/WorkOrderRelationships" },
+          "linked_pull_requests": {
+            "type": "array",
+            "description": "PR links when a GitHub repo is connected (v0.30.0+)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pr_number": { "type": "integer" },
+                "repo_full_name": { "type": "string" }
+              }
+            }
+          },
+          "labels": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Label" }
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["no_priority", "low", "medium", "high", "critical"]
+          }
+        }
+      },
+      "WorkOrderFull": {
+        "type": "object",
+        "description": "Work order from GET /planner/{pid}/work-orders/{woid}. As of v0.31.0, blueprint_id and blueprint always return null on this endpoint. Use WorkOrderDetail (v2 detail endpoint) for context links.",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "work_order_number": { "type": "integer" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "description_prosemirror": { "type": ["object", "null"] },
+          "status": { "$ref": "#/components/schemas/WorkOrderStatus" },
+          "type": { "$ref": "#/components/schemas/WorkOrderType" },
+          "project_id": { "type": "string", "format": "uuid" },
+          "graph_node_id": { "type": "string", "format": "uuid" },
+          "sequence_number": { "type": ["integer", "null"] },
+          "blueprint_id": { "type": ["string", "null"], "format": "uuid", "deprecated": true, "description": "Deprecated as of v0.31.0 — always returns null. Use WorkOrderDetail.linked_contexts instead." },
+          "phase_id": { "type": ["string", "null"], "format": "uuid" },
+          "implementation_plan": { "type": ["object", "null"] },
+          "reusability_samples": { "type": ["object", "null"] },
+          "assignee_user_id": { "type": ["string", "null"], "format": "uuid" },
+          "assignee_name": { "type": "string" },
+          "assignee_email": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "blueprint": {
+            "type": ["object", "null"],
+            "deprecated": true,
+            "description": "Deprecated as of v0.31.0 — always returns null. Use WorkOrderDetail.linked_contexts instead.",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "title": { "type": "string" },
+              "feature_id": { "type": "string", "format": "uuid" }
+            }
+          },
+          "phase": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "number": { "type": "integer" },
+              "project_id": { "type": "string", "format": "uuid" },
+              "start_date": { "type": "string", "format": "date" },
+              "end_date": { "type": "string", "format": "date" },
+              "created_at": { "type": "string", "format": "date-time" },
+              "updated_at": { "type": "string", "format": "date-time" }
+            }
+          },
+          "linked_pull_requests": {
+            "type": "array",
+            "description": "PR links when a GitHub repo is connected (v0.30.0+)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pr_number": { "type": "integer" },
+                "repo_full_name": { "type": "string" }
+              }
+            }
+          },
+          "linked_contexts": {
+            "type": "array",
+            "description": "Not populated on the planner endpoint. Use the v2 detail endpoint instead.",
+            "items": { "$ref": "#/components/schemas/ContextLink" }
+          },
+          "relationships": {
+            "type": ["object", "null"],
+            "description": "Not populated on the planner endpoint. Use the v2 detail endpoint instead."
+          }
+        }
+      },
+      "WorkOrderOperationTarget": {
+        "type": "object",
+        "description": "Target object for work-order operations API",
+        "properties": {
+          "context_id": { "type": "string", "format": "uuid" },
+          "artifact_id": { "type": "string", "format": "uuid" },
+          "blueprint_id": { "type": "string", "format": "uuid" },
+          "requirements_id": { "type": "string", "format": "uuid" },
+          "work_order_id": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": true
+      },
+      "WorkOrderOperation": {
+        "type": "object",
+        "required": ["operation_id", "operation_type", "target", "patch"],
+        "properties": {
+          "operation_id": { "type": "string", "format": "uuid" },
+          "operation_type": {
+            "type": "string",
+            "description": "Observed operation types for work-order mutation endpoint",
+            "enum": [
+              "CreateWorkOrder",
+              "UpdateTitle",
+              "UpdateStatus",
+              "SetType",
+              "ClearType",
+              "SetPhase",
+              "ClearPhase",
+              "SetAssignee",
+              "ClearAssignee",
+              "SetParent",
+              "ClearParent",
+              "AddBlockedBy",
+              "RemoveBlockedBy",
+              "ReplaceBlockedBy",
+              "LinkArtifacts",
+              "UnlinkArtifact",
+              "LinkBlueprints",
+              "UnlinkBlueprint",
+              "LinkRequirements",
+              "UnlinkRequirement",
+              "LinkLabels",
+              "UnlinkLabel",
+              "UpdatePriority",
+              "UpdateSortOrder"
+            ]
+          },
+          "target": { "$ref": "#/components/schemas/WorkOrderOperationTarget" },
+          "patch": { "type": "object" }
+        }
+      },
+      "WorkOrderActor": {
+        "type": "object",
+        "required": ["actor_type", "actor_id"],
+        "properties": {
+          "actor_type": { "type": "string", "enum": ["User", "WorkOrderAgent"], "default": "User" },
+          "actor_id": { "type": "string", "format": "uuid" }
+        }
+      },
+      "WorkOrderOperationsRequest": {
+        "type": "object",
+        "required": ["request_id", "actor", "operations"],
+        "properties": {
+          "request_id": { "type": "string" },
+          "actor": { "$ref": "#/components/schemas/WorkOrderActor" },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/WorkOrderOperation" }
+          },
+          "dry_run": { "type": "boolean", "default": false }
+        }
+      },
+      "WorkOrderOperationsResponse": {
+        "type": "object",
+        "properties": {
+          "work_order_id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      },
+      "WorkOrderOperationsRequestMetadata": {
+        "type": "object",
+        "required": ["actor"],
+        "properties": {
+          "request_id": { "type": "string" },
+          "actor": { "$ref": "#/components/schemas/WorkOrderActor" }
+        }
+      },
+      "WorkOrderDeletePreflightRequest": {
+        "type": "object",
+        "properties": {
+          "request_id": { "type": "string" },
+          "actor": { "$ref": "#/components/schemas/WorkOrderActor" }
+        }
+      },
+      "WorkOrderDeletePreflightResponse": {
+        "type": "object",
+        "required": ["target_work_order_id", "target_work_order_number", "confirmation_token"],
+        "properties": {
+          "target_work_order_id": { "type": "string", "format": "uuid" },
+          "target_work_order_number": { "type": "integer" },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "object" }
+          },
+          "confirmation_token": { "type": "string" }
+        }
+      },
+      "WorkOrderDeleteExecuteRequest": {
+        "type": "object",
+        "required": ["actor", "confirmation_token"],
+        "properties": {
+          "request_id": { "type": "string" },
+          "actor": { "$ref": "#/components/schemas/WorkOrderActor" },
+          "confirmation_token": { "type": "string" }
+        }
+      },
+      "WorkOrderLifecycleRequest": {
+        "type": "object",
+        "required": ["actor"],
+        "properties": {
+          "request_id": { "type": "string" },
+          "actor": { "$ref": "#/components/schemas/WorkOrderActor" }
+        }
+      },
+      "WorkOrderLifecycleResponse": {
+        "type": "object",
+        "required": ["target_work_order_id", "action", "status", "event_id"],
+        "properties": {
+          "target_work_order_id": { "type": "string", "format": "uuid" },
+          "action": { "type": "string" },
+          "status": { "type": "string" },
+          "event_id": { "type": "string", "format": "uuid" }
+        }
+      },
+      "WorkOrderBulkOperationResponse": {
+        "type": "object",
+        "properties": {
+          "success_count": { "type": "integer" },
+          "failure_count": { "type": "integer" },
+          "failed_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+          "message": { "type": "string" }
+        }
+      },
+      "NotificationType": {
+        "type": "string",
+        "description": "Notification type filter. Must be uppercase.",
+        "enum": ["MENTION", "WORK_ORDER_ASSIGNED", "COMMENT_REPLY", "FLAG"]
+      },
+      "WorkOrderStatus": {
+        "type": "string",
+        "enum": ["backlog", "ready", "in_progress", "in_review", "blocked", "completed"]
+      },
+      "WorkOrderType": {
+        "type": "string",
+        "enum": ["build", "fix", "requirements", "blueprint", "artifact", "other"]
+      },
+      "PhaseConfiguration": {
+        "type": "object",
+        "description": "Verified from GET /v2/project/{pid}/work-orders/phases/configuration",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "number": { "type": "integer" },
+          "name": { "type": "string" },
+          "start_date": { "type": "string", "format": "date" },
+          "end_date": { "type": "string", "format": "date" }
+        }
+      },
+      "AttributeOptionsResponse": {
+        "type": "object",
+        "description": "Verified from GET attribute-options/assignees and attribute-options/phases",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": { "type": "string", "format": "uuid" },
+                "label": { "type": "string" },
+                "dateRange": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "total_count": { "type": "integer" },
+          "has_more": { "type": "boolean" }
+        }
+      },
+      "Artifact": {
+        "type": "object",
+        "description": "Verified from GET /common/artifacts response",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "artifact_type": { "type": "string", "enum": ["file", "folder"] },
+          "file_type": { "type": ["string", "null"] },
+          "size": { "type": "integer" },
+          "s3_uri": { "type": "string" },
+          "project_id": { "type": "string", "format": "uuid" },
+          "organization_id": { "type": "string", "format": "uuid" },
+          "created_by": { "type": "string", "format": "uuid" },
+          "parent_folder_id": { "type": ["string", "null"], "format": "uuid" },
+          "supported_by_agent": { "type": "boolean" },
+          "text_content": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ArtifactListResponse": {
+        "type": "object",
+        "description": "Verified from GET /common/artifacts",
+        "properties": {
+          "results": { "type": "array", "items": { "$ref": "#/components/schemas/Artifact" } },
+          "total_count": { "type": "integer" },
+          "page": { "type": "integer" },
+          "page_size": { "type": "integer" },
+          "total_pages": { "type": "integer" }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "organization_id": { "type": "string", "format": "uuid" }
+        }
+      },
+      "InitializeUserResponse": {
+        "type": "object",
+        "description": "Verified from POST /common/initialize-user — the REST equivalent of MCP whoami",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "user_id": { "type": "string", "format": "uuid" },
+              "email": { "type": "string", "format": "email" },
+              "first_name": { "type": "string" },
+              "last_name": { "type": "string" },
+              "status": { "type": "string", "enum": ["ACTIVE"] },
+              "created_at": { "type": "string", "format": "date-time" },
+              "updated_at": { "type": "string", "format": "date-time" },
+              "last_login_at": { "type": "string", "format": "date-time" },
+              "status_changed_at": { "type": ["string", "null"], "format": "date-time" },
+              "status_changed_by": { "type": ["string", "null"] },
+              "reason": { "type": ["string", "null"] }
+            }
+          },
+          "organization": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" },
+              "status": { "type": "string" },
+              "created_at": { "type": "string", "format": "date-time" },
+              "updated_at": { "type": "string", "format": "date-time" },
+              "is_payer": { "type": "boolean" }
+            }
+          },
+          "role": { "type": "string", "enum": ["MEMBER", "ADMIN", "OWNER"] },
+          "initialized_at": { "type": "string", "format": "date-time" },
+          "already_initialized": { "type": "boolean" },
+          "is_self_serve": { "type": "boolean" },
+          "requires_billing_setup": { "type": "boolean" },
+          "has_active_subscription": { "type": "boolean" },
+          "billing_enforcement_enabled": { "type": "boolean" }
+        }
+      },
+      "FoundryAgentChatRequest": {
+        "type": "object",
+        "description": "Verified from Playwright capture of Foundry Agent Chat Panel",
+        "required": ["user_message_chunks", "client_state"],
+        "properties": {
+          "user_message_chunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["type", "content"],
+              "properties": {
+                "type": { "type": "string", "enum": ["text"], "description": "Message chunk type. May support other types for @mentions/attachments." },
+                "content": { "type": "string", "description": "Message text content" }
+              }
+            }
+          },
+          "client_state": {
+            "type": "object",
+            "description": "Current editor state sent with the chat request",
+            "properties": {
+              "blueprint_id": { "type": "string", "format": "uuid", "description": "Currently active blueprint in the editor" },
+              "blueprint_diffs": { "type": "array", "items": { "type": "object" }, "description": "Pending tracked changes in the editor" }
+            }
+          },
+          "model_override": {
+            "type": ["string", "null"],
+            "description": "Optional model override (null uses default)"
+          }
+        }
+      },
+      "RefineryConfiguration": {
+        "type": "object",
+        "description": "Refinery module settings — writing instructions and initial content templates",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "project_id": { "type": "string", "format": "uuid" },
+          "overview_template_id": { "type": "string", "format": "uuid" },
+          "feature_template_id": { "type": "string", "format": "uuid" },
+          "overview_document_writing_instructions": { "type": "string", "description": "Markdown agent instructions for overview documents" },
+          "overview_document_initial_content": { "type": "string", "description": "Markdown scaffold for new overview documents" },
+          "feature_document_writing_instructions": { "type": "string", "description": "Markdown agent instructions for feature documents" },
+          "feature_document_initial_content": { "type": "string", "description": "Markdown scaffold for new feature documents" },
+          "is_customized": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "RefineryConfigurationUpdate": {
+        "type": "object",
+        "description": "Partial update — send only the fields being changed",
+        "properties": {
+          "overview_document_writing_instructions": { "type": "string" },
+          "overview_document_initial_content": { "type": "string" },
+          "feature_document_writing_instructions": { "type": "string" },
+          "feature_document_initial_content": { "type": "string" }
+        }
+      },
+      "FoundryTemplate": {
+        "type": "object",
+        "description": "Foundry blueprint template structure",
+        "properties": {
+          "foundations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "initial_content": { "type": "string", "description": "Markdown scaffold for foundation blueprints" }
+              }
+            }
+          },
+          "foundation_agent_instructions": { "type": "string", "description": "Agent instructions for foundation blueprints" },
+          "system_diagrams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "instruction": { "type": "string" },
+                "diagram_skeleton": { "type": "string", "description": "Mermaid diagram skeleton" },
+                "blueprint_id": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "feature_blueprint_outline": { "type": "string", "description": "Markdown outline template for feature blueprints" },
+          "feature_agent_instructions": { "type": "string", "description": "Agent instructions for feature blueprints" }
+        }
+      },
+      "FoundryTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "template_id": { "type": "string", "format": "uuid" },
+          "template": { "$ref": "#/components/schemas/FoundryTemplate" }
+        }
+      },
+      "PlannerExtractionConfig": {
+        "type": "object",
+        "description": "Planner work order extraction settings",
+        "properties": {
+          "project_id": { "type": "string", "format": "uuid" },
+          "scoping_template_id": { "type": "string", "format": "uuid" },
+          "title_template_id": { "type": "string", "format": "uuid" },
+          "description_template_id": { "type": "string", "format": "uuid" },
+          "scoping_template_name": { "type": "string" },
+          "title_template_name": { "type": "string" },
+          "description_template_name": { "type": "string" },
+          "current_scoping_instructions": { "type": "string", "description": "Current scoping instructions (may be customized or from template)" },
+          "current_title_instructions": { "type": "string" },
+          "current_description_instructions": { "type": "string" },
+          "is_customized": { "type": "boolean" }
+        }
+      },
+      "PlannerExtractionConfigUpdate": {
+        "type": "object",
+        "description": "Update extraction instructions — field names differ from GET response (no current_ prefix)",
+        "properties": {
+          "scoping_instructions": { "type": "string" },
+          "title_instructions": { "type": "string" },
+          "description_instructions": { "type": "string" }
+        }
+      },
+      "ExtractionTemplate": {
+        "type": "object",
+        "description": "Global extraction template (not project-scoped)",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "template_type": { "type": "string", "enum": ["TITLE", "SCOPING", "DESCRIPTION"] },
+          "instructions": { "type": "string" },
+          "organization_id": { "type": ["string", "null"], "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ExtractionTemplateListResponse": {
+        "type": "object",
+        "properties": {
+          "templates": { "type": "array", "items": { "$ref": "#/components/schemas/ExtractionTemplate" } }
+        }
+      },
+      "AgentHook": {
+        "type": "object",
+        "description": "Agent hook configuration and status",
+        "properties": {
+          "id": { "type": "string", "description": "Hook identifier (e.g. blueprint_code_analysis)" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "display_description": { "type": "string", "description": "Truncated description for UI display" },
+          "trigger_event": { "type": "string" },
+          "task_name": { "type": "string" },
+          "enabled": { "type": "boolean" },
+          "available": { "type": "boolean" },
+          "unavailable_reason": { "type": ["string", "null"] },
+          "last_run_at": { "type": ["string", "null"], "format": "date-time" },
+          "last_run_status": { "type": ["string", "null"] }
+        }
+      },
+      "AgentHookListResponse": {
+        "type": "object",
+        "properties": {
+          "hooks": { "type": "array", "items": { "$ref": "#/components/schemas/AgentHook" } }
+        }
+      },
+      "AgentAlertsRequest": {
+        "type": "object",
+        "description": "Verified from Playwright capture of Foundry Agent alerts",
+        "required": ["project_id", "agent_alert_context", "dismissal_timestamps"],
+        "properties": {
+          "project_id": { "type": "string", "format": "uuid" },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Present after a conversation has started"
+          },
+          "agent_alert_context": {
+            "type": "object",
+            "properties": {
+              "blueprint_id": { "type": "string", "format": "uuid" },
+              "is_code_analysis_active": { "type": "boolean" }
+            }
+          },
+          "dismissal_timestamps": {
+            "type": "object",
+            "description": "Map of alert_key to ISO timestamp of dismissal",
+            "additionalProperties": { "type": "string", "format": "date-time" }
+          }
+        }
+      },
+      "ValidatorAction": {
+        "type": "object",
+        "properties": {
+          "identifier": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "status": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "metadata": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "ValidatorConfiguration": {
+        "type": "object",
+        "properties": {
+          "project_id": { "type": "string", "format": "uuid" },
+          "validation_rules": { "type": "array", "items": { "type": "string" } },
+          "review_workflow": { "type": "string" },
+          "created_by": { "type": "string", "format": "uuid" },
+          "updated_by": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "enabled": { "type": "boolean" }
+        }
+      },
+      "Label": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "color": {
+            "type": "string",
+            "enum": ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"]
+          },
+          "archived_at": { "type": ["string", "null"], "format": "date-time" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "usage_count": { "type": "integer" }
+        },
+        "required": ["id", "title", "color"]
+      },
+      "DocumentVersion": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "version_number": { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "attribution": {
+            "type": "object",
+            "properties": {
+              "actor_type": { "type": "string" },
+              "user_id": { "type": "string", "format": "uuid" },
+              "user_email": { "type": "string" },
+              "user_first_name": { "type": "string" },
+              "user_last_name": { "type": "string" },
+              "agent_name": { "type": ["string", "null"] }
+            }
+          },
+          "version_name": { "type": ["string", "null"] }
+        },
+        "required": ["id", "version_number", "created_at"]
+      },
+      "Phase": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "number": { "type": "integer" },
+          "name": { "type": "string" },
+          "start_date": { "type": ["string", "null"], "format": "date" },
+          "end_date": { "type": ["string", "null"], "format": "date" },
+          "organization_id": { "type": "string", "format": "uuid" },
+          "project_id": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "number", "name"]
+      },
+      "BlueprintTemplate": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "template": {
+            "type": "object",
+            "properties": {
+              "foundations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "initial_content": { "type": "string" }
+                  }
+                }
+              },
+              "foundation_agent_instructions": { "type": "string" },
+              "system_diagrams": { "type": "array" },
+              "feature_blueprint_outline": { "type": "string" },
+              "feature_agent_instructions": { "type": "string" }
+            }
+          }
+        },
+        "required": ["id", "name", "template"]
+      }
+    },
+    "responses": {
+      "Unauthorized": { "description": "Authentication failed — token missing, expired, or invalid" },
+      "NotFound": { "description": "Resource not found" },
+      "UnprocessableEntity": { "description": "Validation failed — check ProseMirror format and required fields" }
+    }
+  },
+  "x-comment-schemas": {
+    "CommentThread": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "blueprint_id": { "type": ["string", "null"], "format": "uuid" },
+        "requirements_document_id": { "type": ["string", "null"], "format": "uuid" },
+        "created_by_name": { "type": "string" },
+        "created_by_type": { "type": "string", "enum": ["user", "agent"] },
+        "is_resolved": { "type": "boolean" },
+        "is_flagged": { "type": "boolean" },
+        "flagged_category": { "type": ["string", "null"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "messages": { "type": "array", "items": { "$ref": "#/x-comment-schemas/CommentMessage" } }
+      }
+    },
+    "CommentMessage": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "thread_id": { "type": "string", "format": "uuid" },
+        "created_by_name": { "type": "string" },
+        "content": { "type": "string" },
+        "edited_at": { "type": ["string", "null"], "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "WorkOrderComment": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "work_order_id": { "type": "string", "format": "uuid" },
+        "content": { "type": "string" },
+        "content_prosemirror": { "$ref": "#/components/schemas/ProseMirrorDocument" },
+        "artifacts": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+        "created_at": { "type": "string", "format": "date-time" },
+        "is_owner": { "type": "boolean" }
+      }
+    },
+    "WorkOrderActivity": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "event_type": { "type": "string", "enum": ["mutation_created", "mutation_field_changed", "comment"] },
+              "occurred_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "title": "Requirements/Blueprint document save + version operations",
+  "captured_at": "2026-05-08",
+  "scope": "Requirements documents directly observed; blueprints presumed identical (parallel /blueprints/document/... routes — see addendum below).",
+  "endpoints": {
+    "GET /v2/project/{pid}/requirements/document": {
+      "query": {"requirements_document_id": "uuid", "version": "int (optional — when provided, returns that historical version body)"},
+      "response_keys": ["id (=version_id)", "requirements_document_id", "version_number", "content_markdown", "content_prosemirror (JSON string)", "saved_at", "owner", "feature_node", "overview_node"],
+      "notes": "When ?version=N is supplied, returns the historical version's body. The response 'id' field is the version_id, NOT the document_id (callers must use requirements_document_id from the response or the URL)."
+    },
+    "POST /v2/project/{pid}/requirements/document/save": {
+      "purpose": "Save document body. Returns success + version_id. Behavior depends on force_new_version query param.",
+      "query": {"force_new_version": "boolean (optional; default false → in-place save under same version_id; true → creates new version_number)"},
+      "request_body_required": {
+        "version_id": "uuid (the current version_id you are saving against — server uses this for optimistic concurrency)",
+        "content_markdown": "string",
+        "content_prosemirror": "string (JSON-serialized ProseMirror doc; NOT a JSON object — must be a string!)"
+      },
+      "request_body_ignored_fields": ["save_source", "agent_name"],
+      "response_200": {"success": true, "version_id": "uuid"},
+      "notes": [
+        "force_new_version=true is what the UI sends for 'Create Version' action and for 'Restore this version' (after fetching the prior version body via GET ?version=N).",
+        "Default save (no flag) updates the current version in-place; the response version_id matches the input.",
+        "save_source/agent_name fields tested but silently ignored — attribution always comes from JWT subject (actor_type='user').",
+        "PROVENANCE/AGENT ATTRIBUTION: there is NO mechanism here to mark a save as agent-driven. The plugin should not pretend otherwise; if agent provenance is needed, that requires a separate API call (e.g. WO operations envelope which DOES support agent_name)."
+      ]
+    },
+    "GET /v2/project/{pid}/requirements/document/{doc_id}/versions": {
+      "purpose": "List version history for a document.",
+      "response_200": {
+        "versions": [
+          {
+            "id": "uuid",
+            "version_number": "int (1-based, increments)",
+            "created_at": "ISO-8601",
+            "attribution": {"actor_type": "user|agent", "user_id": "uuid|null", "user_email": "string|null", "user_first_name": "string|null", "user_last_name": "string|null", "agent_name": "string|null"},
+            "version_name": "string|null"
+          }
+        ],
+        "total_count": "int"
+      }
+    },
+    "PATCH /v2/project/{pid}/requirements/document/{doc_id}/versions/{version_number}": {
+      "purpose": "Rename a version. Path is by version_number (int), NOT version_id.",
+      "request_body": {"version_name": "string (>=1 char; null/empty rejected as 'No mutable fields provided.')"},
+      "response_200": "Returns the updated version object (same shape as list entries).",
+      "notes": [
+        "VERSION NAMING IS WRITE-ONCE/UPDATABLE-ONLY: cannot be cleared. PATCH with version_name=null or '' returns 422 'No mutable fields provided.' or 'String should have at least 1 character'. Plugin gap: any 'unset version name' UX must rename to a placeholder like '-' instead.",
+        "Path uses version_number — easy to mistakenly use version_id and get a path-validation 422."
+      ]
+    },
+    "RESTORE flow (no dedicated endpoint)": {
+      "purpose": "There is NO server-side /restore endpoint. The UI implements 'Restore this version' as a two-step client orchestration:",
+      "steps": [
+        "1. GET /v2/project/{pid}/requirements/document?requirements_document_id={doc_id}&version={N} — fetch historical body.",
+        "2. POST /v2/project/{pid}/requirements/document/save?force_new_version=true with the fetched body and the CURRENT latest version_id → produces a new version_number whose body matches version N."
+      ],
+      "plugin_gap": "Any 'restore' helper must replicate this fetch+save pattern; do not invent a restore endpoint."
+    }
+  },
+  "blueprint_addendum": {
+    "VERIFIED_routes": {
+      "GET /v2/project/{pid}/blueprints/document/{blueprint_document_id}": "Returns identical shape to requirements GET (id, blueprint_document_id, version_number, content_markdown, content_prosemirror, saved_at, ...). 200.",
+      "GET /v2/project/{pid}/blueprints/document/{blueprint_document_id}/versions": "Returns {versions:[{id,version_number,created_at,attribution,version_name}], total_count}. Identical shape to requirements.",
+      "POST /v2/project/{pid}/blueprints/document/save": "Same body schema as requirements (version_id + content_markdown + content_prosemirror). Supports ?force_new_version=true.",
+      "PATCH /v2/project/{pid}/blueprints/document/{blueprint_document_id}/versions/{version_number}": "Inferred symmetric (not exercised). version_name only.",
+      "GET /v2/project/{pid}/blueprints/document/tree": "Returns {categories:[{category_id,name,order,blueprint_class,agent_instructions,items:[{id,parent_id,position,title,children,created_at,updated_at,blueprint_class,category_name,blueprint_document_id,open_comment_count,has_flagged_comments}]}]}."
+    },
+    "API_ASYMMETRY_WARNING": [
+      "Requirements use query-param doc id: GET /v2/.../requirements/document?requirements_document_id=...",
+      "Blueprints use path-param doc id: GET /v2/.../blueprints/document/{blueprint_document_id}",
+      "Plugin must NOT genericize a 'get_document(module, doc_id)' helper without honoring this asymmetry. Likely indicates two different controllers added at different times.",
+      "Tree shape also differs: requirements/document/tree returns a flat node list/tree of feature_nodes; blueprints/document/tree returns categorized items with extra metadata (category, blueprint_class, agent_instructions)."
+    ]
+  },
+  "deprecated_legacy_routes": {
+    "GET /requirements/versions?project_id={pid}": {
+      "status": "Alive (200 with empty {versions:[],total_count:0}) but UI no longer uses for per-document version listing. Present in legacy probe results.",
+      "severity": "P1 deprecated"
+    },
+    "POST /requirements/agent/alerts": {
+      "status": "404 — TRULY DEAD. UI still calls it on document load, ignoring the 404 (silent failure).",
+      "severity": "P0 broken — but harmless because UI tolerates the 404. Plugin should not implement this."
+    }
+  }
+}

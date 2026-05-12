@@ -1,0 +1,53 @@
+{
+  "title": "Validator endpoints — observed surface",
+  "captured_at": "2026-05-08",
+  "base_path_correction": "Validator endpoints live under /validator/{pid}/... and /validator/actions, NOT under /v2/project/{pid}/validator/...",
+  "endpoints": {
+    "GET /validator/{pid}/feedback/theme-analysis-status": {
+      "purpose": "Poll status of theme-analysis report generation.",
+      "auth": "JWT",
+      "response_200_idle": {"status": "ready", "remaining_seconds": "0", "last_analysis": "never"},
+      "notes": "Polled on page load + after generate-theme-analysis. status values observed so far: 'ready'. Other possible values inferred: 'running'/'in_progress'/'failed' (need live confirmation under load)."
+    },
+    "POST /validator/{pid}/feedback/generate-theme-analysis": {
+      "purpose": "Kick off async theme analysis report generation.",
+      "auth": "JWT",
+      "request_body": {
+        "time_period_days": 30,
+        "include_questions": true,
+        "include_test_filter": true,
+        "include_spam_filter": true,
+        "include_link_filter": true,
+        "similarity_threshold": 0.8,
+        "min_cluster_size": 3,
+        "representative_feedback_count": 3
+      },
+      "response_200": {
+        "status": "started",
+        "message": "Started feedback theme analysis",
+        "project_id": "{pid}",
+        "task_id": "{uuid}"
+      },
+      "polling": "Caller should poll theme-analysis-status; when ready, presumably another endpoint serves the report."
+    },
+    "GET /validator/actions": {
+      "purpose": "List validator agent actions (audit log of agent-driven operations) filtered by identifier and project.",
+      "auth": "JWT",
+      "query": {
+        "project_id": "uuid",
+        "identifier": "feedback_submission|<other agent action identifiers>",
+        "limit": "int",
+        "offset": "int",
+        "sort_by": "timestamp",
+        "sort_direction": "desc|asc"
+      },
+      "response_200_empty": {"data": [], "metadata": {"total_count": 0, "limit": 10, "offset": 0, "next": null, "previous": null}},
+      "notes": "data[] structure unknown when populated. Identifier value 'feedback_submission' confirmed; need to enumerate other identifiers (likely 'work_order_creation', 'document_save', etc.)."
+    }
+  },
+  "plugin_gap_summary": [
+    "Plugin uses /v2/project/{pid}/validator/... base which returns 404; must migrate to /validator/{pid}/...",
+    "Plugin lacks generate-theme-analysis client (configurable parameters above).",
+    "Plugin polling for theme-analysis must use theme-analysis-status, not common/tasks/status (different shape: status/remaining_seconds/last_analysis vs task_id/state)."
+  ]
+}

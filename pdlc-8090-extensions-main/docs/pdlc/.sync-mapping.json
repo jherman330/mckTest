@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "project_id": "10647487-1e3c-48c9-bb40-e52672205321",
+  "updated_at": "2026-04-05T23:00:00.000000+00:00",
+  "mappings": {
+    "docs/pdlc/plugins/8090-extension-ui/requirements/api-client-artifact-writer.md": {
+      "type": "requirement",
+      "title": "API Client & Artifact Writer",
+      "doc_id": "30c63360-1ec1-4e93-978d-afd86e271ab0"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations/operation-state-machine.md": {
+      "type": "requirement",
+      "title": "Operation State Machine",
+      "doc_id": "477eadf2-88f1-431b-9d50-529812531bc1"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/rename-operations.md": {
+      "type": "requirement",
+      "title": "Rename Operations",
+      "doc_id": "870b70b5-cae2-45f6-ba13-8c2153b997fc"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/search-schema-validation-sse.md": {
+      "type": "requirement",
+      "title": "Search, Schema Validation & SSE",
+      "doc_id": "aa1bba3c-50cd-42ee-a739-440cfbe03cce"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/session-continuity.md": {
+      "type": "requirement",
+      "title": "Session Continuity",
+      "doc_id": "05e12828-194b-478e-ba89-be1986f8dee9"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations.md": {
+      "type": "requirement",
+      "title": "8090 Sync Operations",
+      "doc_id": "8093eb16-d4e9-41d9-a29c-8b213efc4afb"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations/content-validation.md": {
+      "type": "requirement",
+      "title": "Content Validation",
+      "doc_id": "61165794-ffd4-4448-90c7-3db23db3d0a6"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations/prosemirror-conversion.md": {
+      "type": "requirement",
+      "title": "ProseMirror Conversion",
+      "doc_id": "2b196b18-a471-4ddc-a813-ee51afef6cfb"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations/forward-sync-pull.md": {
+      "type": "requirement",
+      "title": "Forward Sync (Pull)",
+      "doc_id": "72a31298-7bb4-4bfe-9937-4245beab2464"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations/backward-sync-push.md": {
+      "type": "requirement",
+      "title": "Backward Sync (Push)",
+      "doc_id": "f02e01b9-c995-45ee-8e3f-2750e52a2892"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations/doc-sync-pipeline.md": {
+      "type": "requirement",
+      "title": "Doc Sync Pipeline",
+      "doc_id": "d20a397c-acd8-4be6-8620-e5685f693348"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/8090-sync-operations/api-staleness-gate.md": {
+      "type": "requirement",
+      "title": "API Staleness Gate",
+      "doc_id": "991a9919-d7e7-4da0-9f82-c3655aae8919"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/session-auth-management.md": {
+      "type": "requirement",
+      "title": "Session & Auth Management",
+      "doc_id": "0687b84a-81b7-425f-a801-5a22febacc83"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/session-auth-management/session-bootstrap.md": {
+      "type": "requirement",
+      "title": "Session Bootstrap",
+      "doc_id": "a20bdd0b-ca5c-4648-807e-584feeb4d14e"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/session-auth-management/credential-management.md": {
+      "type": "requirement",
+      "title": "Credential Management",
+      "doc_id": "8dd5631e-b71a-4c03-85ea-670c87c2cbe6"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/requirements/session-auth-management/cognito-authentication.md": {
+      "type": "requirement",
+      "title": "Cognito Authentication",
+      "doc_id": "2b1f9b5b-68b4-4e1e-b269-378c4dd81328"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/requirements/pdlc-authoring.md": {
+      "type": "requirement",
+      "title": "PDLC Authoring",
+      "doc_id": "4e19f445-5762-4817-847a-59dd06e1a98a"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/requirements/pdlc-authoring/requirements-authoring.md": {
+      "type": "requirement",
+      "title": "Requirements Authoring",
+      "doc_id": "bdb97527-aa9a-44c8-8c29-d426275a6bee"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/requirements/pdlc-authoring/blueprint-authoring.md": {
+      "type": "requirement",
+      "title": "Blueprint Authoring",
+      "doc_id": "d7a51e9d-1798-4b78-b142-5ca19872b200"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/requirements/pdlc-authoring/work-order-decomposition.md": {
+      "type": "requirement",
+      "title": "Work Order Decomposition",
+      "doc_id": "7ce2cc02-df80-4430-add7-17e34ae4d9e8"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/requirements/agent-methodology-governance.md": {
+      "type": "requirement",
+      "title": "Agent Methodology & Governance",
+      "doc_id": "ee02dac3-23a0-440a-b4ac-66f0f646cf79"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/requirements/agent-methodology-governance/document-methodology-conventions.md": {
+      "type": "requirement",
+      "title": "Document Methodology & Conventions",
+      "doc_id": "6556445a-2d16-404b-adac-8970cb43788b"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/requirements/agent-methodology-governance/document-templates-examples.md": {
+      "type": "requirement",
+      "title": "Document Templates & Examples",
+      "doc_id": "30950162-c836-4c61-89ed-41dfdd37b639"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/api-client-artifact-writer.md": {
+      "type": "blueprint",
+      "title": "API Client & Artifact Writer",
+      "blueprint_id": "036f23b6-02c6-4531-956f-bd6e7fef1136"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/rename-operations.md": {
+      "type": "blueprint",
+      "title": "Rename Operations",
+      "blueprint_id": "50a8d292-eb2f-428b-b917-fb487cf8a67b"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/search-schema-validation-sse.md": {
+      "type": "blueprint",
+      "title": "Search, Schema Validation & SSE",
+      "blueprint_id": "8ebf454d-f060-492f-965c-48d2fac61c0d"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/session-continuity.md": {
+      "type": "blueprint",
+      "title": "Session Continuity",
+      "blueprint_id": "318f4c27-1dd4-4904-a9bd-e5aa829b0133"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations.md": {
+      "type": "blueprint",
+      "title": "8090 Sync Operations",
+      "blueprint_id": "4b47fee4-4808-42ec-a5e1-aebb932f968c"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations/content-validation.md": {
+      "type": "blueprint",
+      "title": "Content Validation",
+      "blueprint_id": "6d133c39-320d-4a94-8b56-99c121a0ed37"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations/prosemirror-conversion.md": {
+      "type": "blueprint",
+      "title": "ProseMirror Conversion",
+      "blueprint_id": "6d5803b7-0a34-4ffc-8d5d-af6bf82b9127"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations/forward-sync-pull.md": {
+      "type": "blueprint",
+      "title": "Forward Sync (Pull)",
+      "blueprint_id": "155dc3d9-4d9b-4f64-bed3-c97ba2eebb69"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations/backward-sync-push.md": {
+      "type": "blueprint",
+      "title": "Backward Sync (Push)",
+      "blueprint_id": "2b4b44b2-29c0-4eb9-b6be-47c5c8225b16"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations/doc-sync-pipeline.md": {
+      "type": "blueprint",
+      "title": "Doc Sync Pipeline",
+      "blueprint_id": "a5f74e73-b9a1-4427-85d7-c6456aa901f2"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations/api-staleness-gate.md": {
+      "type": "blueprint",
+      "title": "API Staleness Gate",
+      "blueprint_id": "177fa194-2b8f-4e32-a3ac-00f48e5ce69d"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/session-auth-management.md": {
+      "type": "blueprint",
+      "title": "Session & Auth Management",
+      "blueprint_id": "c1bf6395-1a69-49d1-8815-1f4d7c685d6f"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/session-auth-management/session-bootstrap.md": {
+      "type": "blueprint",
+      "title": "Session Bootstrap",
+      "blueprint_id": "9ee4daf7-c60d-4269-9450-bbcf0d63865c"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/session-auth-management/credential-management.md": {
+      "type": "blueprint",
+      "title": "Credential Management",
+      "blueprint_id": "232a1180-8a7b-45c4-a41e-786fba683645"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/session-auth-management/cognito-authentication.md": {
+      "type": "blueprint",
+      "title": "Cognito Authentication",
+      "blueprint_id": "861c7d39-fbba-47de-827b-f6670b6adc30"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/blueprints/pdlc-authoring.md": {
+      "type": "blueprint",
+      "title": "PDLC Authoring",
+      "blueprint_id": "eae80a73-4b0a-407f-a074-4b5efc8f4ec9"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/blueprints/pdlc-authoring/requirements-authoring.md": {
+      "type": "blueprint",
+      "title": "Requirements Authoring",
+      "blueprint_id": "3ee4bd29-d392-47af-995e-04f0cd872e0b"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/blueprints/pdlc-authoring/blueprint-authoring.md": {
+      "type": "blueprint",
+      "title": "Blueprint Authoring",
+      "blueprint_id": "e43ee86a-0335-494f-9edb-121f1e697b85"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/blueprints/pdlc-authoring/work-order-decomposition.md": {
+      "type": "blueprint",
+      "title": "Work Order Decomposition",
+      "blueprint_id": "f4c63da3-103f-4926-b223-76462a1bf058"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/blueprints/agent-methodology-governance.md": {
+      "type": "blueprint",
+      "title": "Agent Methodology & Governance",
+      "blueprint_id": "e13041d8-5ed7-40ae-8f69-159dac4a2be8"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/blueprints/agent-methodology-governance/document-methodology-conventions.md": {
+      "type": "blueprint",
+      "title": "Document Methodology & Conventions",
+      "blueprint_id": "0d12da56-3cf8-4458-8b90-ce3234d314fe"
+    },
+    "docs/pdlc/plugins/8090-pdlc-artifacts/blueprints/agent-methodology-governance/document-templates-examples.md": {
+      "type": "blueprint",
+      "title": "Document Templates & Examples",
+      "blueprint_id": "9f4fda13-26c6-43f4-93b9-1056b05c761f"
+    },
+    "docs/pdlc/plugins/8090-extension-ui/blueprints/8090-sync-operations/operation-state-machine.md": {
+      "type": "blueprint",
+      "title": "Operation State Machine",
+      "bp_id": "041b3dc0-e671-414c-9673-c3f771f9a2be",
+      "feature_id": "2404fb5e-c286-4a53-b454-022e25b7523b"
+    }
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "_meta": {
+    "captured_at": "2026-05-08T10:17-07:00",
+    "captured_against": "https://api.factory.8090.dev",
+    "project_id": "10647487-1e3c-48c9-bb40-e52672205321",
+    "project_name": "pdlc-agent-tools",
+    "auth": "Cognito Bearer accessToken (NOT idToken — id_token returned 401 on writes)",
+    "ui_version_at_capture": "0.35.3",
+    "purpose": "Close P0-09 in the gap-closure implementation plan: Foundry settings (now Blueprints configuration) read + write surface.",
+    "incident_note": "DELETE was discovered destructively on the real project; Foundation category was deleted then restored via POST + PATCH. See .agents/work/lessons/20260508_1017-destructive-api-probe.md."
+  },
+
+  "endpoints": {
+    "read": {
+      "method": "GET",
+      "url": "/v2/project/{project_id}/blueprints/configuration",
+      "status": 200,
+      "response_shape": {
+        "id": "<module_configuration_id, UUID>",
+        "name": "<project name, string>",
+        "description": "string | null",
+        "categories": [
+          {
+            "id": "<UUID>",
+            "name": "string",
+            "agent_instructions": "string",
+            "default_content": "string",
+            "order": "int (0-indexed)",
+            "module_configuration_id": "<parent UUID>",
+            "created_at": "ISO-8601",
+            "updated_at": "ISO-8601",
+            "blueprint_class": "CUSTOM | FEATURE"
+          }
+        ],
+        "organization_id": "<UUID>",
+        "project_id": "<UUID>",
+        "scope": "project",
+        "created_at": "ISO-8601",
+        "updated_at": "ISO-8601",
+        "general_agent_instructions": "string | null"
+      },
+      "notes": [
+        "Replaces the legacy GET /foundry-old/projects/{pid}/template (still alive but stale).",
+        "blueprint_class enum: CUSTOM (user-defined) or FEATURE (locked Feature Blueprints category).",
+        "Returns the full configuration including all categories — there is no per-category GET."
+      ]
+    },
+
+    "patch_configuration": {
+      "method": "PATCH",
+      "url": "/v2/project/{project_id}/blueprints/configuration",
+      "status": 200,
+      "request_body_schema": {
+        "general_agent_instructions": "string | null (optional)",
+        "category_updates": [
+          {
+            "id": "<UUID, REQUIRED>",
+            "name": "string (optional)",
+            "agent_instructions": "string (optional)",
+            "default_content": "string (optional)",
+            "order": "int (optional)",
+            "blueprint_class": "CUSTOM | FEATURE (optional)"
+          }
+        ],
+        "category_order": ["<UUID>", "<UUID>", "..."]
+      },
+      "constraints": [
+        "At least one of general_agent_instructions, category_updates, or category_order MUST be provided. Empty {} returns 422.",
+        "Each entry in category_updates MUST include id; other fields are optional patches.",
+        "category_order is a bare list of UUIDs (not a list of objects). Wrong shape returns 422 with uuid_type error."
+      ],
+      "response_shape": "Same as GET (full configuration after the patch).",
+      "notes": [
+        "This is the ONLY mutation endpoint for existing categories. Per-category PATCH/PUT (e.g., /configuration/categories/{cid}) returns 405 Method Not Allowed.",
+        "Use category_updates for per-category content edits and category_order for reordering. Both can be sent in the same request.",
+        "Replaces the legacy PUT /foundry-old/projects/{pid}/template { template: {...} } write."
+      ]
+    },
+
+    "create_category": {
+      "method": "POST",
+      "url": "/v2/project/{project_id}/blueprints/configuration/categories",
+      "status": 201,
+      "request_body_schema": {
+        "name": "string (REQUIRED)",
+        "agent_instructions": "string (accepted but SILENTLY IGNORED on create)",
+        "default_content": "string (accepted but SILENTLY IGNORED on create)",
+        "order": "int (accepted but SILENTLY IGNORED on create — server appends at end)",
+        "blueprint_class": "CUSTOM | FEATURE (accepted; defaults to CUSTOM if omitted)"
+      },
+      "constraints": [
+        "name is the only required field.",
+        "GOTCHA: agent_instructions, default_content, and order are accepted but not persisted on create. To set them, immediately follow with a PATCH using category_updates."
+      ],
+      "response_shape": "Same as GET (full configuration after the create, with the new category present).",
+      "notes": [
+        "Plugin must implement create_blueprint_category as a two-step orchestration: POST to create + PATCH to populate, OR document the create-only-name limitation and require callers to follow up.",
+        "Newly created categories are appended at the end (highest order). Use category_order in a follow-up PATCH to insert at a specific position."
+      ]
+    },
+
+    "delete_category": {
+      "method": "DELETE",
+      "url": "/v2/project/{project_id}/blueprints/configuration/categories/{category_id}",
+      "status": 200,
+      "request_body": null,
+      "response_shape": "Same as GET (full configuration after the delete).",
+      "destructive": true,
+      "notes": [
+        "Hard delete. No soft-delete or trash. The category and ALL its associated configuration are gone.",
+        "The category's order slot is collapsed: surviving categories shift up to fill the gap.",
+        "Plugin should implement with a confirmation pattern (e.g., dry-run preview, two-call dance, or explicit confirm=True kwarg) given the blast radius."
+      ]
+    }
+  },
+
+  "method_not_allowed_endpoints": {
+    "PATCH /blueprints/configuration/categories/{cid}": 405,
+    "PUT /blueprints/configuration/categories/{cid}": 405,
+    "PUT /blueprints/configuration": 405,
+    "POST /blueprints/configuration": 405,
+    "PATCH /blueprints/configuration/{module_configuration_id}": 404,
+    "PUT /blueprints/configuration/{module_configuration_id}": 404
+  },
+
+  "auth_findings": [
+    "id_token returned 401 'Invalid or missing authentication token' on writes (PATCH/POST/DELETE) but worked fine on GET.",
+    "accessToken (Cognito access token, NOT id_token) was accepted for both reads and writes.",
+    "Plugin's existing API client uses access tokens, so this is consistent with current behavior — no code change needed in auth layer. Just call out in code comment that writes specifically reject id_tokens."
+  ],
+
+  "implementation_recommendations": {
+    "client_methods_to_add": [
+      "get_blueprint_configuration() -> full config GET",
+      "update_blueprint_configuration(general_agent_instructions=None, category_updates=None, category_order=None) -> PATCH",
+      "update_blueprint_category(category_id, *, name=None, agent_instructions=None, default_content=None, order=None, blueprint_class=None) -> wraps PATCH with single-category category_updates entry",
+      "reorder_blueprint_categories(ordered_category_ids: list[UUID]) -> PATCH with category_order only",
+      "create_blueprint_category(name, *, agent_instructions=None, default_content=None, blueprint_class='CUSTOM') -> POST + optional follow-up PATCH if any of the silently-ignored fields were passed; emit a single-call API for callers",
+      "delete_blueprint_category(category_id, *, confirm=False) -> DELETE; raise unless confirm=True"
+    ],
+    "client_methods_to_remove_or_redirect": [
+      "get_foundry_settings -> redirect to get_blueprint_configuration; raise DeprecationWarning",
+      "save_foundry_settings -> deprecate; redirect to update_blueprint_configuration with translation note (the old 'template' shape doesn't map cleanly; see capability matrix)"
+    ],
+    "guardrails_to_encode": [
+      "create_blueprint_category MUST warn if agent_instructions/default_content/order are passed AND not followed by a PATCH internally — server silently drops them otherwise.",
+      "delete_blueprint_category MUST require confirm=True — accidental deletion has no undo.",
+      "All writes MUST use access_token, not id_token. Add a comment in the call sites referencing this finding."
+    ]
+  }
+}

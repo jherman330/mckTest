@@ -1,0 +1,74 @@
+{
+  "title": "Agent hooks + Custom skills CRUD",
+  "captured_at": "2026-05-08",
+  "agent_hooks": {
+    "GET /v2/project/{pid}/agent-hooks": {
+      "response_200": {
+        "hooks": [
+          {
+            "id": "string (e.g. 'blueprint_code_analysis' — stable, server-defined)",
+            "name": "string (display)",
+            "description": "string (long)",
+            "display_description": "string (truncated)",
+            "trigger_event": "string (e.g. 'After codebase indexing completes')",
+            "task_name": "string (Celery/internal task name, e.g. 'foundry.run_blueprint_code_analysis')",
+            "enabled": "bool",
+            "available": "bool",
+            "unavailable_reason": "string|null",
+            "last_run_at": "ISO|null",
+            "last_run_status": "string|null"
+          }
+        ]
+      },
+      "notes": "Hooks are server-defined; users can only enable/disable/run, not create custom ones at this endpoint."
+    },
+    "PATCH /v2/project/{pid}/agent-hooks/{hook_id}/enabled": {
+      "request_body": {"enabled": "bool (REQUIRED)"},
+      "response": "Returns updated hook object"
+    },
+    "POST /v2/project/{pid}/agent-hooks/{hook_id}/run": {
+      "purpose": "Manually trigger a hook run regardless of trigger_event.",
+      "request_body": "{} (none required)",
+      "response_200": "Status response (task accepted)"
+    }
+  },
+  "custom_skills": {
+    "GET /v2/project/{pid}/custom-skills?module={refinery|foundry|planner}": {
+      "response_200": {
+        "skills": [
+          {
+            "id": "uuid",
+            "name": "string",
+            "description": "string",
+            "display_description": "string (truncated)",
+            "prompt": "string (the skill prompt body)",
+            "module": "refinery|foundry|planner",
+            "skill_identifier": "string (slugified name)",
+            "created_by_name": "string",
+            "created_at": "ISO",
+            "updated_at": "ISO"
+          }
+        ]
+      },
+      "notes": "module query param is REQUIRED. Modules confirmed: refinery, foundry, planner."
+    },
+    "POST /v2/project/{pid}/custom-skills": {
+      "purpose": "Create a custom skill.",
+      "request_body": {"name": "string (REQUIRED)", "description": "string (REQUIRED)", "prompt": "string (REQUIRED)", "module": "string (REQUIRED)"},
+      "response_201": "Returns the created skill object."
+    },
+    "PUT /v2/project/{pid}/custom-skills/{skill_id}": {
+      "purpose": "Full replace (update) a custom skill. PATCH is NOT allowed (405).",
+      "request_body": "Same as POST (full skill body). Module can be left as the existing value or changed.",
+      "response_200": "Returns updated skill object."
+    },
+    "DELETE /v2/project/{pid}/custom-skills/{skill_id}": {
+      "response_204": "(no body)"
+    }
+  },
+  "GAPS": [
+    "Plugin lacks any agent-hooks client (GET, PATCH /enabled, POST /run).",
+    "Plugin lacks custom-skills CRUD wrappers.",
+    "Plugin must use PUT (not PATCH) for skill updates — easy to get wrong because most other endpoints use PATCH."
+  ]
+}

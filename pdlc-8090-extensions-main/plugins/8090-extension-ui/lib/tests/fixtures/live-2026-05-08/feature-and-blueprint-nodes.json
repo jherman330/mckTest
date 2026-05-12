@@ -1,0 +1,63 @@
+{
+  "title": "Feature node + Blueprint node CRUD (the 'document tree' nodes)",
+  "captured_at": "2026-05-08",
+  "key_finding": "Creating a feature_node creates BOTH a requirements_document_id AND a blueprint_document_id transparently. The two documents are paired by feature_node id. The plugin's mental model must reflect this: a 'feature' = one node with two paired documents.",
+  "feature_node_endpoints": {
+    "POST /v2/project/{pid}/requirements/feature-node/create": {
+      "request_body": {"title": "string (REQUIRED)", "parent_id": "uuid|null"},
+      "response_200": {
+        "id": "uuid (feature_node id)",
+        "title": "string",
+        "project_id": "uuid",
+        "parent_id": "uuid|null",
+        "position": "int (server-assigned)",
+        "requirements_document_id": "uuid (auto-created)",
+        "blueprint_document_id": "uuid (auto-created)"
+      },
+      "side_effects": ["Creates two empty documents (requirements + blueprint).", "Position is server-assigned (last)."]
+    },
+    "PATCH /v2/project/{pid}/requirements/feature-node/{node_id}/rename": {
+      "request_body": {"title": "string (REQUIRED)"},
+      "response_200": "Returns node object; doc IDs are returned as null (rename does not echo doc ids — query tree to get them)."
+    },
+    "PATCH /v2/project/{pid}/requirements/feature-node/{node_id}/move": {
+      "request_body_inferred": {"parent_id": "uuid|null", "position": "int"},
+      "response_200": "Returns node object with updated parent_id/position. Empty body is a no-op (returns unchanged node).",
+      "notes": "Path discovered by 422-probe; exact body shape inferred — needs UI capture for canonical schema."
+    },
+    "DELETE /v2/project/{pid}/requirements/feature-node/{node_id}": {
+      "response_200": {"success": true, "message": "Feature node {id} successfully deleted"},
+      "cascade": "Deletes the paired requirements document and blueprint document together. Confirmed by absence of orphaned documents after delete."
+    }
+  },
+  "blueprint_node_endpoints": {
+    "POST /v2/project/{pid}/blueprints/blueprint-node/create": {
+      "request_body": {"title": "string (REQUIRED)", "category_id": "uuid (REQUIRED — from /blueprints/document/tree categories)", "parent_id": "uuid|null"},
+      "response_200": {
+        "id": "uuid",
+        "title": "string",
+        "project_id": "uuid",
+        "parent_id": "uuid|null",
+        "position": "int",
+        "category_id": "uuid",
+        "category_name": "string (Foundation|System Diagram|...)",
+        "blueprint_document_id": "uuid (auto-created)"
+      },
+      "notes": "Unlike feature-node create, only ONE document (blueprint_document_id) is created; there is no paired requirements doc for category-scoped blueprints (Foundation, System Diagram, etc.)."
+    },
+    "PATCH /v2/project/{pid}/blueprints/blueprint-node/{node_id}/rename": {"request_body": {"title": "string"}, "response_200": "Same node shape with blueprint_document_id=null in response."},
+    "DELETE /v2/project/{pid}/blueprints/blueprint-node/{node_id}": {"response_200": {"success": true, "message": "Blueprint node {id} successfully deleted"}}
+  },
+  "blueprint_categories": {
+    "GET /v2/project/{pid}/blueprints/document/tree": {
+      "response_top_level": {"categories": [{"category_id": "uuid", "name": "Foundation|System Diagram|...", "order": "int", "blueprint_class": "CUSTOM|...", "agent_instructions": "string (long agent guidance)", "items": [{"id": "uuid (==blueprint_document_id usually)", "parent_id": "uuid|null", "position": "int", "title": "string", "children": "[]", "created_at": "ISO", "updated_at": "ISO", "blueprint_class": "CUSTOM", "category_name": "string", "blueprint_document_id": "uuid", "open_comment_count": "int", "has_flagged_comments": "bool"}]}]},
+      "notes": "agent_instructions field is present per-category and contains rich free-text guidance (often with negation patterns); plugin should expose it."
+    }
+  },
+  "GAPS": [
+    "Plugin lacks feature-node CRUD wrappers (create/rename/move/delete).",
+    "Plugin lacks blueprint-node CRUD wrappers and category awareness.",
+    "Move endpoint schema not yet UI-captured (only 422-probed).",
+    "No documented endpoint to clear/unset a node's parent — empty PATCH body returns unchanged."
+  ]
+}

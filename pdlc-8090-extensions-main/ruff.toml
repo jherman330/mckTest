@@ -1,0 +1,14 @@
+# Ruff linter configuration for pdlc-8090-extensions
+# Run: make lint / make lint-fix
+
+exclude = [
+    "**/node_modules/**",
+    "**/.venv/**",
+    "**/__pycache__/**",
+]
+
+[lint]
+# E402: Module-level import not at top — suppressed project-wide because
+#       plugins, hooks, and tests use sys.path.insert() before imports
+#       (required by the non-package plugin layout).
+ignore = ["E402"]

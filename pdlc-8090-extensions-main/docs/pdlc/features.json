@@ -1,0 +1,33 @@
+{
+    "name": "pdlc-8090-extensions",
+    "8090_project_url": "https://factory.8090.ai/project/10647487-1e3c-48c9-bb40-e52672205321/common",
+    "github_repo_url": "https://github.com/ey-org/pdlc-8090-extensions",
+    "features": [
+        {
+            "name": "8090 Plugin Management",
+            "description": "Installation and verification for the 8090 plugin catalog"
+        },
+        {
+            "name": "Plugins",
+            "description": "Mutually exclusive 8090 integration plugins plus shared 8090 artifact authoring support.",
+            "features": [
+                {
+                    "name": "8090-extension-mcp",
+                    "description": "MCP-backed work order execution pipeline"
+                },
+                {
+                    "name": "8090-pdlc-artifacts",
+                    "description": "PDLC artifact authoring — requirements, blueprints, work orders, and artifact documentation conventions"
+                },
+                {
+                    "name": "8090-software-factory-api",
+                    "description": "OpenAPI-described 8090 external API integration"
+                },
+                {
+                    "name": "8090-extension-ui",
+                    "description": "UI backend API integration for full 8090 Software Factory synchronization"
+                }
+            ]
+        }
+    ]
+}

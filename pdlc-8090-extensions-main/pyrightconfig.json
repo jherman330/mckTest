@@ -1,0 +1,22 @@
+{
+  "include": ["lib/", "plugins/"],
+  "exclude": [
+    "**/node_modules/**",
+    "**/.venv/**",
+    "**/__pycache__/**"
+  ],
+  "extraPaths": [
+    "lib",
+    "plugins/8090-extension-ui/lib",
+    "plugins/8090-extension-ui/scripts"
+  ],
+  "reportMissingImports": "warning",
+  "reportOptionalMemberAccess": "warning",
+  "reportOptionalOperand": "warning",
+  "reportArgumentType": "warning",
+  "reportAttributeAccessIssue": "warning",
+  "reportGeneralTypeIssues": "warning",
+  "reportPossiblyUnboundVariable": "warning",
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "basic"
+}

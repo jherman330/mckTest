@@ -1,0 +1,67 @@
+{
+  "title": "Notifications + Internal Feedback endpoints",
+  "captured_at": "2026-05-08",
+  "endpoints": {
+    "GET /common/notifications": {
+      "query": {"limit": 50, "offset": 0},
+      "purpose": "List user notifications, paginated. Used both for bell badge count and dropdown content.",
+      "response_top_level_keys": ["notifications", "total", "unread_count"]
+    },
+    "POST /common/notifications/read-status": {
+      "purpose": "Mark a list of notifications as read or unread. Used for both single-notification dismiss and 'Mark all read'.",
+      "request_body": {
+        "notification_ids": ["<uuid>", "<uuid>"],
+        "read": true
+      },
+      "response_200": {
+        "notifications": [
+          {
+            "id": "uuid",
+            "type": "WORK_ORDER_ASSIGNED",
+            "title": "WO-XXX assigned to you",
+            "content": "<project> · <wo-key>",
+            "followup_url": "/project/{pid}/work-orders?workOrderId={wo_uuid}",
+            "read_at": "ISO-8601 or null",
+            "created_at": "ISO-8601",
+            "project_id": "uuid"
+          }
+        ],
+        "total": 10,
+        "unread_count": null
+      },
+      "notes": [
+        "Single-notification mark-read uses the same endpoint with notification_ids of length 1.",
+        "Setting read=false would mark unread (inferred from boolean parameter)."
+      ]
+    },
+    "POST /common/internal-feedback": {
+      "purpose": "Submit internal feedback (the floating Feedback widget).",
+      "request_body": {
+        "end_user_email": "string",
+        "content_markdown": "string (with [Module: X], [Session ID: ...], [PostHog Replay: ...] tags appended by UI)"
+      },
+      "response_201": {
+        "id": "uuid",
+        "feedback_number": "int (auto-incremented globally)",
+        "content_markdown": "string",
+        "end_user_email": "string",
+        "title": "auto-truncated first ~80 chars of content + ellipsis",
+        "title_source": "auto",
+        "status": "to_process",
+        "created_at": "ISO-8601",
+        "updated_at": "ISO-8601",
+        "content_prosemirror": null,
+        "attachments": []
+      },
+      "notes": [
+        "Title is auto-derived when title_source='auto'. Plugin should expose explicit title override via title_source='manual' (server contract may support it).",
+        "Attachments captured separately (not exercised here): file upload contract TBD."
+      ]
+    }
+  },
+  "plugin_gap_summary": [
+    "No client wrapper for /common/notifications/read-status (mark-read/mark-unread).",
+    "No client wrapper for /common/internal-feedback POST.",
+    "No client wrapper for GET /common/notifications listing (read of notification feed)."
+  ]
+}

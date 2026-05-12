@@ -1,0 +1,15 @@
+{
+  "$schema": "sync-manifest-v2",
+  "name": "8090-extension-mcp",
+  "version": "0.1.0",
+  "description": "Work order execution pipeline powered by the 8090 MCP server with progressive disclosure",
+  "docs_root": "../../docs/pdlc/plugins/8090-extension-mcp",
+  "features": [
+    {
+      "title": "Work Order Execution Pipeline",
+      "requirement": "requirements/work-order-execution-pipeline.md",
+      "blueprint": "blueprints/work-order-execution-pipeline.md"
+    }
+  ],
+  "exclude": []
+}

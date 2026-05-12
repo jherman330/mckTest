@@ -1,0 +1,1 @@
+../../../../.agents/skills/pdlc-template-installer/SKILL.md
